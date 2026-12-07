@@ -273,3 +273,13 @@ input[type=range]{width:100%;max-width:100%;min-width:0;padding:0;margin:6px 0 0
 .tprop th,.tprop td{padding:7px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
 .tprop th{border-top:0;font-size:.74rem;text-transform:uppercase;letter-spacing:.03em;color:var(--fg3)}
 .tprop th:first-child,.tprop td:first-child{text-align:left}
+
+/* sinais de entrada, Copom e Fed, rotina */
+.chip.favor{--c:var(--vd)}.chip.contra{--c:var(--vm)}.chip.neutro{--c:var(--cz)}.chip.atencao{--c:var(--am)}
+.sinal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--grid)}
+.sinal:last-of-type{border-bottom:0}
+.sinal .sv{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:46vw}
+.sinal .v{font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:.92rem}
+.sinal .regra{font-size:.78rem;color:var(--fg3);margin-top:2px}
+tr.hoje td{font-weight:750;background:color-mix(in srgb,var(--s1) 14%,transparent)}
+@media (max-width:520px){.sinal{grid-template-columns:minmax(0,1fr)}.sinal .sv{flex-direction:row;justify-content:space-between;align-items:center;max-width:none;text-align:left}}

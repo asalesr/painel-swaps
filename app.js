@@ -30,6 +30,8 @@ const ICONES = {
   mais:     '<path d="M4 7h16M4 12h16M4 17h16"/>',
   agenda:   '<path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-5"/>',
   mudou:    '<path d="M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5"/>',
+  sinais:   '<path d="M12 21a9 9 0 1 1 9-9M12 12l5-5M12 7v1M7 12h1M16.5 16.5l.7.7"/>',
+  bc:       '<path d="M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>`;
 const TELAS = [
@@ -40,6 +42,8 @@ const TELAS = [
   {id:'carteira', rot:'Carteira',            grupo:'Seus swaps',   icone:'carteira', barra:true, tipo:'carteira', dados:true},
   {id:'novo',     rot:'Novo swap',           grupo:'Mercado e novo swap',icone:'novo',     tipo:'novo', dados:true, destaque:true},
   {id:'mudou',    rot:'O que mudou',         grupo:'Mercado e novo swap',icone:'mudou',    tipo:'mudou', dados:true},
+  {id:'entrada',  rot:'Sinais de entrada',   grupo:'Mercado e novo swap',icone:'sinais',   tipo:'entrada', dados:true},
+  {id:'bc',       rot:'Copom e Fed',         grupo:'Mercado e novo swap',icone:'bc',       tipo:'bc', dados:true},
   {id:'inflacao', rot:'Inflação e juros',    grupo:'Mercado e novo swap',icone:'cenarios', tipo:'inflacao', dados:true},
   {id:'diario',   rot:'Diário do assessor',  grupo:'Assessor',     icone:'diario',   tipo:'diario', login:true},
   {id:'roteiro',  rot:'O que pedir ao banco',grupo:'Assessor',     icone:'pedir',    tipo:'roteiro'},
@@ -251,6 +255,8 @@ async function abrir(v, urg){
   else if (t.tipo === 'carteira') renderCarteira();
   else if (t.tipo === 'novo') renderNovo();
   else if (t.tipo === 'inflacao') renderInflacao();
+  else if (t.tipo === 'entrada') renderEntrada();
+  else if (t.tipo === 'bc') renderBC();
   else if (t.tipo === 'mudou') renderMudou();
   else if (t.tipo === 'roteiro') renderRoteiro();
   else if (t.tipo === 'agenda') renderAgenda();
@@ -857,6 +863,97 @@ function renderInflacao(){
   h += `<p class="nota">Fontes: IBGE, pela série do Banco Central (IPCA); BLS, o instituto de estatísticas do trabalho dos EUA (inflação americana); Tesouro americano (juros de 10 anos). “Direção recente” compara a taxa de hoje com a de 3 e 6 meses atrás; não é previsão.</p>`;
   sec.innerHTML = h;
   sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir));
+}
+
+// ---- sinais de entrada em novo swap (painel/entrada.py) e Copom/Fed + rotina (painel/expectativas_bc.py, painel/rotina.py)
+const PT_SIN = {1:['favor','▲ a favor'], 0:['neutro','● neutro'], '-1':['contra','▼ contra']};
+const fSP = (v, c=2) => num(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:c, maximumFractionDigits:c}) + ' p.' : '—';
+const fPct0 = v => num(v) ? Math.round(v * 100) + '%' : '—';
+const LEIT_ENT = {favor:['favor','Preço e momento a favor'], preco:['atencao','Preço bom, momento contra'], momento:['atencao','Momento bom, preço fraco'], contra:['contra','Preço e momento contra']};
+function renderEntrada(){
+  const sec = $('tela-entrada');
+  if (!R) { sec.innerHTML = vazioResumo(); return; }
+  const E = R.entrada;
+  if (!E) { sec.innerHTML = '<div class="card"><h2>Sinais de entrada</h2><p class="mut">O resumo enviado pelo PC ainda não traz estes dados. Eles entram na próxima atualização.</p></div>'; return; }
+  const L = E.leitura || {}, lt = LEIT_ENT[L.estado] || ['neutro', '—'];
+  let h = `<div class="card"><div class="bloco-t">Leitura de hoje (${fD(E.data)})</div>
+    <p style="margin:0 0 8px"><span class="chip ${lt[0]}">${esc(lt[1])}</span></p>
+    <p style="margin:0">${esc(L.texto)}</p>
+    <div class="tres3">${E.grupos.map(g => `<div>${esc(g.titulo)}<b>${g.pontos > 0 ? '+' : g.pontos < 0 ? '−' : ''}${Math.abs(g.pontos)} de ${g.maximo}</b></div>`).join('')}</div>
+    <p class="peq" style="margin:8px 0 0">Cada sinal vale +1 (a favor de quem recebe taxa fixa), 0 ou −1. Um novo swap ganha quando os juros longos caem.</p></div>`;
+  const S = E.serie_longa || [];
+  if (S.length > 10) {
+    const rx = [fD(S[0][0]).slice(3), fD(S[Math.floor(S.length / 2)][0]).slice(3), fD(S[S.length - 1][0]).slice(3)];
+    const u = S[S.length - 1];
+    h += `<div class="card"><div class="bloco-t">Juros longos e a média de 60 pregões</div>
+      ${graficoPct([{serie: S.map(p => [p[0], p[2]]), cor: 'var(--am)'}, {serie: S.map(p => [p[0], p[1]]), cor: 'var(--s1)'}], rx)}
+      <div class="leg2"><span><i style="background:var(--s1)"></i>Juros longos (8 anos)</span><span><i style="background:var(--am)"></i>Média de 60 pregões</span></div>
+      <p class="peq" style="margin:8px 0 0">Hoje: juros longos ${fP2(u[1])}, média ${fP2(u[2])}. A linha azul abaixo da amarela por algumas semanas indica que a tendência virou para baixo.</p></div>`;
+  }
+  E.grupos.forEach(g => {
+    h += `<div class="card"><div class="bloco-t">${esc(g.titulo)} · ${esc(g.pergunta)}</div>` + g.itens.map(i => {
+      const p = PT_SIN[i.pontos] || PT_SIN[0];
+      return `<div class="sinal"><div class="sn"><b>${esc(i.nome)}</b><div class="peq">${esc(i.explica)}</div><div class="regra">Regra: ${esc(i.regra)}</div></div>
+        <div class="sv"><div class="v">${esc(i.valor)}</div><span class="chip ${p[0]}">${p[1]}</span></div></div>`;
+    }).join('') + '</div>';
+  });
+  const Hs = E.historia;
+  if (Hs && Hs.mesmo_estado) {
+    const M = Hs.mesmo_estado, hj = Hs.hoje;
+    const NIV = {alto:'alto', medio:'médio', baixo:'baixo'}, RUM = {subindo:'subindo', lateral:'de lado', caindo:'caindo'};
+    h += `<div class="card"><div class="bloco-t">O que aconteceu depois, quando estava como hoje</div>
+      <p style="margin:0">Em ${esc(hj.mes.slice(5))}/${esc(hj.mes.slice(0,4))} os juros longos estavam em nível <b>${NIV[hj.nivel]}</b> (acima de ${fPct0(hj.percentil)} dos 10 anos anteriores) e <b>${RUM[hj.rumo]}</b> (${fSP(hj.rumo3m)} em 3 meses).</p>
+      ${M.casos ? `<dl class="cmp"><dt>Vezes parecidas desde 2010</dt><dd>${M.episodios} episódios (${M.casos} meses)</dd>
+        <dt>Juros longos mais baixos 12 meses depois</dt><dd>${fPct0(M.caiu)} dos meses</dd>
+        <dt>Caíram 1 ponto ou mais</dt><dd>${fPct0(M.caiu_1p)}</dd>
+        <dt>Variação típica em 12 meses</dt><dd>${fSP(M.mediana)}</dd>
+        <dt>Melhor e pior caso</dt><dd>${fSP(M.melhor)} / ${fSP(M.pior)}</dd></dl>
+        <p class="peq" style="margin:8px 0 0">Episódios: ${M.periodos.map(esc).join('; ')}.</p>` : '<p class="mut">Sem casos parecidos na história.</p>'}
+      <details style="margin-top:8px"><summary>Ver todos os estados</summary><div class="tw"><table><thead><tr><th>Nível · rumo</th><th>Episódios</th><th>Caiu em 12 m</th><th>Típico</th></tr></thead><tbody>
+      ${Hs.tabela.filter(r => r.casos).map(r => `<tr${r.nivel === hj.nivel && r.rumo === hj.rumo ? ' class="hoje"' : ''}><td>${NIV[r.nivel]} · ${RUM[r.rumo]}</td><td>${r.episodios}</td><td>${fPct0(r.caiu)}</td><td>${fSP(r.mediana)}</td></tr>`).join('')}
+      </tbody></table></div></details>
+      <p class="peq" style="margin:8px 0 0">Base: ${esc(Hs.base)}. Em todos os meses juntos, os juros caíram em ${fPct0((Hs.todos || {}).caiu)} das vezes. ${esc(Hs.nota)}</p></div>`;
+  }
+  h += `<div class="acoes"><button type="button" class="btn" data-ir="bc">Copom e Fed: o que o mercado espera</button><button type="button" class="btn" data-ir="novo">Simular um novo swap</button></div>`;
+  h += `<p class="nota">${esc(E.nota)}</p>`;
+  sec.innerHTML = h;
+  sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir));
+}
+function renderBC(){
+  const sec = $('tela-bc');
+  if (!R) { sec.innerHTML = vazioResumo(); return; }
+  const X = (R.entrada || {}).expectativas_bc, T = R.rotina;
+  let h = '';
+  if (!X) h += '<div class="card"><h2>Copom e Fed</h2><p class="mut">O resumo enviado pelo PC ainda não traz estes dados. Eles entram na próxima atualização.</p></div>';
+  const C = X && X.copom;
+  if (C && C.proximas && C.proximas.length) {
+    const p = C.proximas[0];
+    h += `<div class="card"><div class="bloco-t">Copom (Selic hoje: ${fP2(C.selic_atual)})</div>
+      <p style="margin:0">Próxima decisão: <b>${esc(p.data_br)}</b>. Economistas (Focus): ${esc(p.focus_txt)}. Curva de juros: ${num(p.curva_pp) ? (Math.abs(p.curva_pp) < 0.05 ? 'nada relevante embutido' : (p.curva_pp > 0 ? 'embute alta de ' : 'embute corte de ') + fSP(Math.abs(p.curva_pp)).replace('+','')) : '—'}.</p>
+      <div class="tw"><table><thead><tr><th>Decisão</th><th>Focus</th><th>Curva B3</th></tr></thead><tbody>
+      ${C.proximas.map(r => `<tr><td>${esc(r.data_br.slice(0,5))}/${esc(r.data_br.slice(8))}</td><td>${fP2(r.focus)}</td><td>${fP2(r.curva)}</td></tr>`).join('')}
+      </tbody></table></div>
+      ${C.fim_proximo_ano ? `<p style="margin:8px 0 0">Fim de ${esc(C.fim_proximo_ano.ano)}: economistas esperam Selic de <b>${fP2(C.fim_proximo_ano.focus)}</b>; a curva embute <b>${fP2(C.fim_proximo_ano.curva)}</b>.</p>` : ''}
+      <p class="peq" style="margin:8px 0 0">Selic esperada depois de cada reunião. Curva da B3 de ${fD(C.data_curva)}. ${esc(C.nota)}</p></div>`;
+  }
+  const F = X && X.fed;
+  if (F && F.janelas && F.janelas.length) {
+    const p = F.proxima;
+    const fx = F.faixa_atual_pct ? fP2(F.faixa_atual_pct[0]) + ' a ' + fP2(F.faixa_atual_pct[1]) : esc(F.faixa_atual);
+    h += `<div class="card"><div class="bloco-t">Fed, banco central americano (juros hoje: ${fx})</div>
+      ${p ? `<p style="margin:0">Próxima decisão: <b>${esc(p.data_br)}</b>. Nos 3 meses seguintes, o mercado espera juros médios de <b>${fP2(p.media)}</b> (${fSP(p.implicito_pp)} em relação ao meio da faixa atual); chance de ficarem acima da faixa atual: ${Math.round(p.p_alta)}%; abaixo: ${Math.round(p.p_corte)}%.</p>` : ''}
+      <div class="tw"><table><thead><tr><th>3 meses a partir de</th><th>Média</th><th>Acima</th><th>Abaixo</th></tr></thead><tbody>
+      ${F.janelas.map(j => `<tr><td>${fD(j.inicio)}</td><td>${fP2(j.media)}</td><td>${Math.round(j.p_alta)}%</td><td>${Math.round(j.p_corte)}%</td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="peq" style="margin:8px 0 0">Próximas reuniões: ${F.proximas.map(r => esc(r.data_br.slice(0,5)) + (r.obs ? ' (' + esc(r.obs) + ')' : '')).join(', ')}. Dados de ${fD(F.data_ref)}. ${esc(F.nota)}</p></div>`;
+  }
+  if (X) h += `<div class="card"><div class="bloco-t">Como ler</div><p style="margin:0">Os seus swaps e um novo swap ganham quando os juros longos caem. Isso costuma acontecer quando o mercado passa a esperar <b>cortes</b> da Selic e quando os juros americanos param de subir. Se a curva embute alta e os economistas não, o mercado está com medo: o medo pode passar (bom para quem recebe taxa fixa) ou se confirmar.</p></div>`;
+  if (T && T.itens) {
+    h += `<h2 style="margin-top:22px">Quando cada estudo é refeito</h2><div class="card">` + T.itens.map(i => `<div class="sinal"><div class="sn"><b>${esc(i.nome)}</b><div class="peq">${esc(i.frequencia)}${i.obs ? ' · ' + esc(i.obs) : ''}</div><div class="regra">Última: ${fD(i.ultima)} · próxima: ${/^\d{4}-/.test(i.proxima || '') ? fD(i.proxima) : esc(i.proxima || '—')}</div></div>
+      <div class="sv"><span class="chip ${i.situacao === 'em dia' ? 'favor' : 'contra'}">${i.situacao === 'em dia' ? '✓ em dia' : '! atrasado'}</span></div></div>`).join('') +
+      `<p class="peq" style="margin:8px 0 0">${esc(T.agendador)}${T.proxima_reuniao ? ' Próxima reunião que mexe nos estudos: ' + esc(T.proxima_reuniao.quem) + ' em ' + fD(T.proxima_reuniao.data) + '.' : ''}</p></div>`;
+  }
+  sec.innerHTML = h;
 }
 
 // ---- contexto de mercado: pesquisa datada, gravada no PC (painel/contexto_mercado.json)
