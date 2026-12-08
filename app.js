@@ -998,11 +998,16 @@ function renderProposta(){
   h += `<div class="card"><div class="bloco-t">Onde a proposta fica nos sinais de entrada</div>
     ${lt ? `<p style="margin:0 0 8px"><span class="chip ${lt[0]}">${esc(lt[1])}</span></p>` : ''}
     <div class="tres3">${(S.grupos || []).map(g => `<div>${esc(g.titulo)}<b>${g.pontos > 0 ? '+' : g.pontos < 0 ? '−' : ''}${Math.abs(g.pontos)} de ${g.maximo}</b></div>`).join('')}</div>
-    <dl class="cmp"><dt>Taxa oferecida × taxa justa de hoje</dt><dd>${fTaxa(P.taxa)} × ${num(H.taxa_justa) ? fTaxa(H.taxa_justa) : '—'}</dd>
-      <dt>Valor no primeiro dia (conta do app)</dt><dd class="${cor(H.valor_inicial)}">${fRs(H.valor_inicial)}</dd>
-      ${num(P.saida_dia0) ? `<dt>Valor no primeiro dia (informado pelo banco)</dt><dd class="${cor(P.saida_dia0)}">${fRs(P.saida_dia0)}</dd>` : ''}
+    <dl class="cmp"><dt>Taxa oferecida × taxa justa para ${Number(P.pct_cdi).toLocaleString('pt-BR')}% do CDI</dt><dd>${fTaxa(P.taxa)} × ${num(H.taxa_justa) ? fTaxa(H.taxa_justa) : '—'}</dd>
+      ${num(H.taxa_di_prazo) ? `<dt>Juros do prazo na B3 (taxa justa para 100% do CDI)</dt><dd>${fTaxa(H.taxa_di_prazo)}</dd>` : ''}
+      ${num(P.taxa_justa_banco) ? `<dt>“Taxa justa” informada pelo banco</dt><dd>${fTaxa(P.taxa_justa_banco)}</dd>` : ''}
+      ${num(H.taxa_justa_implicita_banco) ? `<dt>Taxa justa implícita no valor que o banco informou</dt><dd>${fTaxa(H.taxa_justa_implicita_banco)}</dd>` : ''}
+      ${num(H.valor_inicial_b3) ? `<dt>Valor no primeiro dia, curva da B3</dt><dd class="${cor(H.valor_inicial_b3)}">${fRs(H.valor_inicial_b3)}</dd>` : ''}
+      <dt>Valor no primeiro dia, curva do painel</dt><dd class="${cor(H.valor_inicial)}">${fRs(H.valor_inicial)}</dd>
+      ${num(P.saida_dia0) ? `<dt>Valor no primeiro dia, informado pelo banco</dt><dd class="${cor(P.saida_dia0)}">${fRs(P.saida_dia0)}</dd>` : ''}
       <dt>Juros do prazo hoje → para empatar</dt><dd>${fP2(H.juros_do_prazo)} → ${fP2(H.juros_que_zeram)}</dd>
       <dt>Ganha ou perde por ponto de juros</dt><dd>${fR(H.por_ponto)}</dd></dl>
+    ${num(H.taxa_di_prazo) ? `<p class="peq" style="margin:8px 0 0">Quem paga mais que 100% do CDI precisa receber taxa fixa maior para a troca ser justa. Por isso a taxa justa desta proposta (${fTaxa(H.taxa_justa)}) fica bem acima dos juros do prazo (${fTaxa(H.taxa_di_prazo)}). A curva da B3 é a que o banco usa para precificar; a do painel é calibrada pelas marcações dos seus swaps e costuma dar um valor um pouco pior.</p>` : ''}
     <div class="acoes"><button type="button" class="btn" data-ir="entrada">Ver os sinais de entrada</button></div></div>`;
   h += `<div class="card"><div class="bloco-t">Efeito sobre os seus swaps (só simulação)</div>
     <p class="peq" style="margin:0 0 6px">Quanto os juros precisam cair para cada swap sair sem perda, sozinho e somado ao resultado da proposta.</p>
@@ -1010,7 +1015,7 @@ function renderProposta(){
     ${Q.por_swap.map(x => `<tr><td>${esc(x.rotulo)}</td><td class="${cor(x.valor_hoje)}">${fRs(x.valor_hoje)}</td><td>${fFalta(x.falta_sozinho)}</td><td>${fFalta(x.falta_com_proposta)}</td></tr>`).join('')}
     <tr class="hoje"><td>Carteira (os três)</td><td class="${cor(C.valor_hoje)}">${fRs(C.valor_hoje)} → ${fRs(C.valor_hoje_com)}</td><td>${fFalta(C.falta_sem)}</td><td>${fFalta(C.falta_com)}</td></tr>
     </tbody></table></div>
-    <p class="peq" style="margin:8px 0 0">Hoje a proposta <b>piora</b> o total em ${fR(Math.abs(H.valor_inicial))}, porque começa valendo contra você. Se os juros caírem, ela ajuda; mas o ganho dela só compensa um swap de cada vez, ou a carteira inteira na última linha. Risco por ponto de juros: ${fR(K.por_ponto_sem)} hoje, ${fR(K.por_ponto_com)} com a proposta (+${Math.round((K.aumento || 0) * 100)}%).</p></div>`;
+    <p class="peq" style="margin:8px 0 0">Hoje a proposta <b>piora</b> o total em ${fR(Math.abs(H.valor_inicial))} (curva do painel, a mesma dos seus swaps), porque começa valendo contra você. Se os juros caírem, ela ajuda; mas o ganho dela só compensa um swap de cada vez, ou a carteira inteira na última linha. Risco por ponto de juros: ${fR(K.por_ponto_sem)} hoje, ${fR(K.por_ponto_com)} com a proposta (+${Math.round((K.aumento || 0) * 100)}%).</p></div>`;
   h += `<div class="card"><div class="bloco-t">Se os juros mudarem de uma vez</div><div class="tw"><table class="resp"><thead><tr><th>Juros</th><th>Carteira hoje</th><th>Proposta</th><th>Com a proposta</th></tr></thead><tbody>
     ${Q.choques.map(x => `<tr${x.choque === 0 ? ' class="hoje"' : ''}><td>${x.choque === 0 ? 'como hoje' : (x.choque < 0 ? 'caem ' : 'sobem ') + Math.abs(x.choque) + (Math.abs(x.choque) === 1 ? ' ponto' : ' pontos')}</td><td class="${cor(x.carteira)}">${fRs(x.carteira)}</td><td class="${cor(x.proposta)}">${fRs(x.proposta)}</td><td class="${cor(x.carteira_com)}">${fRs(x.carteira_com)}</td></tr>`).join('')}
     </tbody></table></div><p class="peq" style="margin:8px 0 0">Valor de saída estimado se todos os juros mudassem hoje, de uma vez, na mesma medida.</p></div>`;
