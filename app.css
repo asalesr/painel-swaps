@@ -283,3 +283,18 @@ input[type=range]{width:100%;max-width:100%;min-width:0;padding:0;margin:6px 0 0
 .sinal .regra{font-size:.78rem;color:var(--fg3);margin-top:2px}
 tr.hoje td{font-weight:750;background:color-mix(in srgb,var(--s1) 14%,transparent)}
 @media (max-width:520px){.sinal{grid-template-columns:minmax(0,1fr)}.sinal .sv{flex-direction:row;justify-content:space-between;align-items:center;max-width:none;text-align:left}}
+
+/* proposta do assessor */
+.destaque-card{border-left:5px solid var(--s1)}
+label.chk{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:.92rem;cursor:pointer}
+label.chk input{width:20px;height:20px;margin-top:2px;flex:none}
+a.btn.desab{opacity:.45}
+.presets button[disabled]{opacity:.5;cursor:not-allowed}
+.tw:has(table.resp){container-type:inline-size}
+@container (max-width:540px){
+  table.resp thead{display:none}
+  table.resp tr{display:block;border-top:1px solid var(--grid);padding:6px 0}
+  table.resp td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right;white-space:normal}
+  table.resp td::before{content:attr(data-label);color:var(--fg2);text-align:left;font-weight:400}
+  table.resp td:first-child{font-weight:700;text-align:left}table.resp td:first-child::before{content:none}
+}

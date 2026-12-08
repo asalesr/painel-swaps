@@ -30,12 +30,14 @@ const ICONES = {
   mais:     '<path d="M4 7h16M4 12h16M4 17h16"/>',
   agenda:   '<path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-5"/>',
   mudou:    '<path d="M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5"/>',
+  proposta: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M8.5 14.5l2 2 4-4.5"/>',
   sinais:   '<path d="M12 21a9 9 0 1 1 9-9M12 12l5-5M12 7v1M7 12h1M16.5 16.5l.7.7"/>',
   bc:       '<path d="M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>`;
 const TELAS = [
   {id:'agenda',   rot:'Agenda de alertas',   grupo:'Para decidir', icone:'agenda',   tipo:'agenda', dados:true, destaque:true},
+  {id:'proposta', rot:'Proposta do assessor',grupo:'Para decidir', icone:'proposta', tipo:'proposta', dados:true},
   {id:'s30a',     rot:'2030 menor',          grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
   {id:'s35',      rot:'2035',                grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
   {id:'s30b',     rot:'2030 maior',          grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
@@ -256,6 +258,7 @@ async function abrir(v, urg){
   else if (t.tipo === 'novo') renderNovo();
   else if (t.tipo === 'inflacao') renderInflacao();
   else if (t.tipo === 'entrada') renderEntrada();
+  else if (t.tipo === 'proposta') renderProposta();
   else if (t.tipo === 'bc') renderBC();
   else if (t.tipo === 'mudou') renderMudou();
   else if (t.tipo === 'roteiro') renderRoteiro();
@@ -954,6 +957,117 @@ function renderBC(){
       `<p class="peq" style="margin:8px 0 0">${esc(T.agendador)}${T.proxima_reuniao ? ' Próxima reunião que mexe nos estudos: ' + esc(T.proxima_reuniao.quem) + ' em ' + fD(T.proxima_reuniao.data) + '.' : ''}</p></div>`;
   }
   sec.innerHTML = h;
+}
+
+// ---- proposta do assessor (painel/proposta.py): avaliação ao lado, sem mexer nas telas dos swaps atuais
+const CLS_PROP = {favoravel:['favor','Favorável'], mista:['atencao','Mista'], desfavoravel:['contra','Desfavorável']};
+const fFalta = v => num(v) ? (v <= 0 ? 'já na meta' : 'cair ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' p.') : '—';
+function descProposta(P){
+  return `${fR(P.valor)}, recebendo taxa fixa de ${fTaxa(P.taxa)} ao ano e pagando ${Number(P.pct_cdi).toLocaleString('pt-BR')}% do CDI, com vencimento em ${fD(P.vencimento)}`;
+}
+function msgProposta(Q, tipo){
+  const P = Q.proposta, a = nomeAssessor() + ', ' + saud() + '.\n\n', fim = '\n\nObrigado,\nAnderson';
+  const linhas = `- Valor: ${fR(P.valor)}\n- Recebo taxa fixa (pré) de ${fTaxa(P.taxa)} ao ano\n- Pago ${Number(P.pct_cdi).toLocaleString('pt-BR')}% do CDI\n- Vencimento: ${fD(P.vencimento)}\n- Proposta recebida em ${fD(P.data)}`;
+  if (tipo === 'aceite') return a + `DE ACORDO com a proposta de swap abaixo, na minha conta:\n${linhas}\n\nPor favor, executem somente nestas condições. Depois da execução, me enviem por escrito a confirmação da operação, o valor de mercado no dia da contratação e a garantia adicional exigida.` + fim;
+  if (tipo === 'recusa') return a + `Obrigado pela proposta de swap abaixo. Por ora, não vou aceitar:\n${linhas}\n\nPor favor, não executem nada.` + fim;
+  return a + `Sobre a proposta de swap abaixo, peço as condições atualizadas de HOJE antes de decidir:\n${linhas}\n\nPor favor, me informem por escrito: a taxa fixa de hoje, a taxa justa de mercado (com a data de referência), o valor de mercado no dia da contratação em reais, a remuneração do banco e do escritório em reais e a garantia adicional exigida. É só um pedido de cotação: não executem nada.` + fim;
+}
+const ASSUNTO_PROP = {aceite:'ORDEM: de acordo com proposta de swap — Anderson', recusa:'Proposta de swap: não aceita — Anderson', cotacao:'Proposta de swap: pedido de condições de hoje — Anderson'};
+// tabelas que viram cartões no celular: cada célula leva o nome da coluna
+function rotularTabelas(el){
+  el.querySelectorAll('table.resp').forEach(t => { const cab = [...t.querySelectorAll('thead th')].map(x => x.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach(tr => [...tr.cells].forEach((c, i) => c.setAttribute('data-label', cab[i] || ''))); });
+}
+function renderProposta(){
+  const sec = $('tela-proposta');
+  if (!R) { sec.innerHTML = vazioResumo(); return; }
+  const Q = R.proposta;
+  if (!Q) { sec.innerHTML = `<div class="card"><h2>Proposta do assessor</h2><p class="mut">Nenhuma proposta do banco avaliada ainda. Quando o assessor mandar uma, registre em “Novo swap” → “Registrar a resposta do banco”; o PC avalia na próxima atualização (20h30).</p><div class="acoes"><button type="button" class="btn" data-ir="novo">Ir para Novo swap</button></div></div>`;
+    sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir)); return; }
+  const P = Q.proposta, H = Q.hoje, C = Q.carteira, K = Q.risco, Z = Q.resumo, cl = CLS_PROP[Z.classe] || CLS_PROP.mista;
+  const fP = v => v == null ? '—' : fRs(v);
+  let h = `<div class="card destaque-card"><div class="bloco-t">Proposta recebida em ${fD(P.data)}${Q.idade_dias > 0 ? ' (' + Q.idade_dias + (Q.idade_dias === 1 ? ' dia' : ' dias') + ' atrás)' : ''}</div>
+    <p style="margin:0;font-size:1.05rem"><b>${esc(descProposta(P))}</b>.</p>
+    <p class="peq" style="margin:6px 0 0">${esc(P.nota || '')} Esta tela só mostra como ficaria se você aceitasse: as telas dos seus swaps não mudam.</p>
+    ${(Q.avisos || []).map(a => `<div class="aviso" style="margin:8px 0 0">${esc(a)}</div>`).join('')}</div>`;
+  h += `<div class="card"><div class="bloco-t">Risco × benefício</div>
+    <p style="margin:0 0 8px"><span class="chip ${cl[0]}">${cl[1]}</span></p>
+    <p style="margin:0">${esc(Z.texto)}: <b>${Z.favor} a favor</b>, <b>${Z.contra} contra</b> e ${Z.total - Z.favor - Z.contra} neutros, em ${Z.total} critérios (detalhes abaixo).</p>
+    <p class="peq" style="margin:8px 0 0">São regras fixas do app, escritas ao lado de cada critério. Não é recomendação: a decisão é sua.</p></div>`;
+  const S = Q.sinais || {}, L = S.leitura || {}, lt = LEIT_ENT[L.estado];
+  h += `<div class="card"><div class="bloco-t">Onde a proposta fica nos sinais de entrada</div>
+    ${lt ? `<p style="margin:0 0 8px"><span class="chip ${lt[0]}">${esc(lt[1])}</span></p>` : ''}
+    <div class="tres3">${(S.grupos || []).map(g => `<div>${esc(g.titulo)}<b>${g.pontos > 0 ? '+' : g.pontos < 0 ? '−' : ''}${Math.abs(g.pontos)} de ${g.maximo}</b></div>`).join('')}</div>
+    <dl class="cmp"><dt>Taxa oferecida × taxa justa de hoje</dt><dd>${fTaxa(P.taxa)} × ${num(H.taxa_justa) ? fTaxa(H.taxa_justa) : '—'}</dd>
+      <dt>Valor no primeiro dia (conta do app)</dt><dd class="${cor(H.valor_inicial)}">${fRs(H.valor_inicial)}</dd>
+      ${num(P.saida_dia0) ? `<dt>Valor no primeiro dia (informado pelo banco)</dt><dd class="${cor(P.saida_dia0)}">${fRs(P.saida_dia0)}</dd>` : ''}
+      <dt>Juros do prazo hoje → para empatar</dt><dd>${fP2(H.juros_do_prazo)} → ${fP2(H.juros_que_zeram)}</dd>
+      <dt>Ganha ou perde por ponto de juros</dt><dd>${fR(H.por_ponto)}</dd></dl>
+    <div class="acoes"><button type="button" class="btn" data-ir="entrada">Ver os sinais de entrada</button></div></div>`;
+  h += `<div class="card"><div class="bloco-t">Efeito sobre os seus swaps (só simulação)</div>
+    <p class="peq" style="margin:0 0 6px">Quanto os juros precisam cair para cada swap sair sem perda, sozinho e somado ao resultado da proposta.</p>
+    <div class="tw"><table class="resp"><thead><tr><th>Swap</th><th>Valor hoje</th><th>Sozinho</th><th>Com a proposta</th></tr></thead><tbody>
+    ${Q.por_swap.map(x => `<tr><td>${esc(x.rotulo)}</td><td class="${cor(x.valor_hoje)}">${fRs(x.valor_hoje)}</td><td>${fFalta(x.falta_sozinho)}</td><td>${fFalta(x.falta_com_proposta)}</td></tr>`).join('')}
+    <tr class="hoje"><td>Carteira (os três)</td><td class="${cor(C.valor_hoje)}">${fRs(C.valor_hoje)} → ${fRs(C.valor_hoje_com)}</td><td>${fFalta(C.falta_sem)}</td><td>${fFalta(C.falta_com)}</td></tr>
+    </tbody></table></div>
+    <p class="peq" style="margin:8px 0 0">Hoje a proposta <b>piora</b> o total em ${fR(Math.abs(H.valor_inicial))}, porque começa valendo contra você. Se os juros caírem, ela ajuda; mas o ganho dela só compensa um swap de cada vez, ou a carteira inteira na última linha. Risco por ponto de juros: ${fR(K.por_ponto_sem)} hoje, ${fR(K.por_ponto_com)} com a proposta (+${Math.round((K.aumento || 0) * 100)}%).</p></div>`;
+  h += `<div class="card"><div class="bloco-t">Se os juros mudarem de uma vez</div><div class="tw"><table class="resp"><thead><tr><th>Juros</th><th>Carteira hoje</th><th>Proposta</th><th>Com a proposta</th></tr></thead><tbody>
+    ${Q.choques.map(x => `<tr${x.choque === 0 ? ' class="hoje"' : ''}><td>${x.choque === 0 ? 'como hoje' : (x.choque < 0 ? 'caem ' : 'sobem ') + Math.abs(x.choque) + (Math.abs(x.choque) === 1 ? ' ponto' : ' pontos')}</td><td class="${cor(x.carteira)}">${fRs(x.carteira)}</td><td class="${cor(x.proposta)}">${fRs(x.proposta)}</td><td class="${cor(x.carteira_com)}">${fRs(x.carteira_com)}</td></tr>`).join('')}
+    </tbody></table></div><p class="peq" style="margin:8px 0 0">Valor de saída estimado se todos os juros mudassem hoje, de uma vez, na mesma medida.</p></div>`;
+  const M = Q.simulacao;
+  if (M) {
+    const fx = f => f ? (Math.round(f.min * 100) === Math.round(f.max * 100) ? Math.round(f.min * 100) + '%' : 'entre ' + Math.round(f.min * 100) + '% e ' + Math.round(f.max * 100) + '%') : '—';
+    const NC = {otimista:'Juros caem bem', base:'Juros caem devagar', premio:'Juros altos por mais tempo', estresse:'Inflação e juros sobem'};
+    h += `<div class="card"><div class="bloco-t">Até janeiro de 2030 (simulação de ${fD(M.de)})</div><div class="tw"><table class="resp"><thead><tr><th></th><th>Sem a proposta</th><th>Com a proposta</th></tr></thead><tbody>
+      <tr><td>Chance de a carteira zerar</td><td>${fx(M.sem.chance)}</td><td>${fx(M.com.chance)}</td></tr>
+      <tr><td>Resultado típico</td><td class="${cor(M.sem.tipico)}">${fRs(M.sem.tipico)}</td><td class="${cor(M.com.tipico)}">${fRs(M.com.tipico)}</td></tr>
+      <tr><td>Pior caso (1 em 10)</td><td class="neg">${fRs(M.sem.pior)}</td><td class="neg">${fRs(M.com.pior)}</td></tr>
+      <tr><td>Chance de terminar pior que hoje</td><td>${fx(M.sem.pior_que_hoje)}</td><td>${fx(M.com.pior_que_hoje)}</td></tr>
+      ${M.sem.cen && M.com.cen ? Object.keys(NC).map(k => `<tr><td>${NC[k]}</td><td class="${cor(M.sem.cen[k])}">${fRs(M.sem.cen[k])}</td><td class="${cor(M.com.cen[k])}">${fRs(M.com.cen[k])}</td></tr>`).join('') : ''}
+      </tbody></table></div><p class="peq" style="margin:8px 0 0">Resultado da carteira em jan/2030 (três swaps${M.com ? ' mais a proposta' : ''}). Simulação própria, com margem grande: serve para comparar, não para prever.${M.fora_da_grade ? ' A proposta está fora da faixa simulada; os números são aproximados.' : ''}</p></div>`;
+  }
+  h += `<div class="card"><div class="bloco-t">Critérios, um a um</div>` + Q.criterios.map(i => {
+    const p = PT_SIN[i.pontos] || PT_SIN[0];
+    return `<div class="sinal"><div class="sn"><b>${esc(i.nome)}</b><div class="peq">${esc(i.explica)}</div><div class="regra">Regra: ${esc(i.regra)}</div></div><div class="sv"><div class="v">${esc(i.valor)}</div><span class="chip ${p[0]}">${p[1]}</span></div></div>`;
+  }).join('') + '</div>';
+  const G = Q.garantias;
+  h += `<div class="card"><div class="bloco-t">Antes de decidir</div><ul class="lista-sinais" style="margin:0">
+    ${G ? `<li>Garantia já bloqueada: <b>${fR(G.total)}</b> (${esc(G.ativos || '')}). Pergunte quanto a mais a proposta exige; se faltar garantia, o banco cobra juros de cheque especial e pode encerrar à força.</li>` : '<li>Pergunte a garantia adicional exigida.</li>'}
+    <li>O banco encerra e contrata no mesmo dia, pelo preço do dia: confirme a taxa de hoje.</li>
+    <li>O prejuízo de swap não pode ser compensado no Imposto de Renda (resposta do banco de 24/11).</li>
+    ${(Q.conferir || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  h += `<div class="card" id="prop-acoes"><div class="bloco-t">Responder ao assessor</div>
+    <div class="presets" role="group" aria-label="Tipo de resposta">
+      <button type="button" data-tp="cotacao"><span>Pedir condições de hoje</span><small>não executa nada</small></button>
+      <button type="button" data-tp="aceite" ${Q.pode_aceitar ? '' : 'disabled'}><span>Aceitar</span><small>${Q.pode_aceitar ? 'responde “de acordo”' : 'bloqueado: não é proposta sua'}</small></button>
+      <button type="button" data-tp="recusa"><span>Recusar</span><small>não executa nada</small></button></div>
+    <div id="propConf" class="hidden"><div class="alerta"><b>Aceitar é dar a ordem.</b> Quando o banco recebe “de acordo”, executa no mesmo dia. Pela conta de hoje, a operação começa em <b>${fRs(H.valor_inicial)}</b> e a carteira passa a ganhar ou perder <b>${fR(K.por_ponto_com)}</b> a cada ponto de juros${M ? `; no pior caso simulado (1 em 10), a carteira chega a <b>${fRs(M.com.pior)}</b> em jan/2030` : ''}.</div>
+      <label class="chk"><input type="checkbox" data-ck> A proposta é dirigida à minha conta e as condições são as de hoje.</label>
+      <label class="chk"><input type="checkbox" data-ck> Li o valor no primeiro dia, o pior caso e a garantia exigida.</label>
+      <label class="chk"><input type="checkbox" data-ck> Entendo que é mais uma aposta na queda dos juros, igual aos três swaps.</label></div>
+    <textarea id="propTxt" readonly rows="9" style="width:100%;margin-top:10px"></textarea>
+    <div class="acoes"><a class="btn prim" id="propMail" target="_blank" rel="noopener" href="#">Abrir e-mail</a><a class="btn" id="propWa" target="_blank" rel="noopener" href="#">Abrir WhatsApp</a><button type="button" class="btn" id="propCopiar">Copiar mensagem</button><button type="button" class="btn precisa-login" id="propAnotar">Anotar no diário</button></div>
+    <p class="peq" style="margin:6px 0 0">Os botões só abrem o rascunho: a mensagem sai quando você mesmo envia.</p></div>`;
+  h += `<p class="nota">${esc(Q.nota)}</p>`;
+  sec.innerHTML = h;
+  rotularTabelas(sec);
+  sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir));
+  let tp = 'cotacao';
+  const mail = $('propMail'), wa = $('propWa');
+  const travar = on => [mail, wa].forEach(a => { a.classList.toggle('desab', on); a.setAttribute('aria-disabled', on ? 'true' : 'false'); });
+  const ok = () => tp !== 'aceite' || [...sec.querySelectorAll('[data-ck]')].every(c => c.checked);
+  const atualizar = () => {
+    sec.querySelectorAll('[data-tp]').forEach(b => b.classList.toggle('on', b.dataset.tp === tp));
+    $('propConf').classList.toggle('hidden', tp !== 'aceite');
+    const m = msgProposta(Q, tp), Lk = linksContato(ASSUNTO_PROP[tp], m);
+    $('propTxt').value = m; mail.href = Lk.mail; wa.href = Lk.wa; travar(!ok());
+  };
+  [mail, wa].forEach(a => a.addEventListener('click', e => { if (!ok()) { e.preventDefault(); $('propConf').scrollIntoView({behavior:'smooth', block:'center'}); } }));
+  sec.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { if (!b.disabled) { tp = b.dataset.tp; atualizar(); } });
+  sec.querySelectorAll('[data-ck]').forEach(c => c.onchange = atualizar);
+  $('propCopiar').onclick = e => { if (!ok()) return $('propConf').scrollIntoView({behavior:'smooth', block:'center'}); copiarTexto($('propTxt'), e.currentTarget); };
+  $('propAnotar').onclick = () => { PRE_DIARIO = {swap: 'novo', tipo: tp === 'cotacao' ? 'pergunta' : 'outro', texto: $('propTxt').value}; abrir('diario'); };
+  atualizar();
 }
 
 // ---- contexto de mercado: pesquisa datada, gravada no PC (painel/contexto_mercado.json)
