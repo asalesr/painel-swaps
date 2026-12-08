@@ -912,7 +912,7 @@ function renderEntrada(){
         <dt>Variação típica em 12 meses</dt><dd>${fSP(M.mediana)}</dd>
         <dt>Melhor e pior caso</dt><dd>${fSP(M.melhor)} / ${fSP(M.pior)}</dd></dl>
         <p class="peq" style="margin:8px 0 0">Episódios: ${M.periodos.map(esc).join('; ')}.</p>` : '<p class="mut">Sem casos parecidos na história.</p>'}
-      <details style="margin-top:8px"><summary>Ver todos os estados</summary><div class="tw"><table><thead><tr><th>Nível · rumo</th><th>Episódios</th><th>Caiu em 12 m</th><th>Típico</th></tr></thead><tbody>
+      <details style="margin-top:8px"><summary>Ver todos os estados</summary><div class="tw"><table class="quebra"><thead><tr><th>Nível · rumo</th><th>Vezes</th><th>Caiu em 12 m</th><th>Típico</th></tr></thead><tbody>
       ${Hs.tabela.filter(r => r.casos).map(r => `<tr${r.nivel === hj.nivel && r.rumo === hj.rumo ? ' class="hoje"' : ''}><td>${NIV[r.nivel]} · ${RUM[r.rumo]}</td><td>${r.episodios}</td><td>${fPct0(r.caiu)}</td><td>${fSP(r.mediana)}</td></tr>`).join('')}
       </tbody></table></div></details>
       <p class="peq" style="margin:8px 0 0">Base: ${esc(Hs.base)}. Em todos os meses juntos, os juros caíram em ${fPct0((Hs.todos || {}).caiu)} das vezes. ${esc(Hs.nota)}</p></div>`;
@@ -1562,3 +1562,20 @@ if (LOCAL) {
   try { mostrarAppLocal(); }
   catch (e) { $('app').classList.remove('hidden'); $('conteudo').innerHTML = '<div class="card"><h2>Não foi possível ler o resumo local</h2><p class="mut">' + esc(e.message || e) + '</p></div>'; }
 } else iniciar();
+
+// App aberto pela tela inicial do celular pode reusar o index.html antigo (o GitHub Pages guarda por 10 min):
+// confere a versão publicada ao abrir e ao voltar para o app, e recarrega uma vez se houver versão nova.
+(function () {
+  if (location.protocol !== 'https:') return;
+  const s = document.querySelector('script[src*="app.js?v="]'); const meu = s && s.getAttribute('src').split('v=')[1];
+  if (!meu) return;
+  const conferir = () => fetch('index.html?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const m = t.match(/app\.js\?v=(\w+)/);
+    if (m && m[1] !== meu && sessionStorage.getItem('recarregou') !== m[1]) {
+      sessionStorage.setItem('recarregou', m[1]);
+      location.replace(location.pathname + '?v=' + m[1] + location.hash);
+    }
+  }).catch(() => {});
+  conferir();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conferir(); });
+})();

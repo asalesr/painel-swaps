@@ -23,7 +23,7 @@ a{color:var(--s1)}
 
 /* ---------- login e formulários (como antes) ---------- */
 #login{max-width:380px;margin:0 auto;padding:48px 16px;min-height:100dvh}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 12px;min-width:0;overflow-wrap:anywhere}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 12px;min-width:0;overflow-wrap:break-word}
 label{display:block;font-size:.85rem;color:var(--fg2);margin:10px 0 4px}
 input,textarea{display:block;min-width:0;max-width:100%;font-size:16px!important}
 input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px;line-height:1.2}
@@ -45,6 +45,7 @@ table{border-collapse:collapse;width:100%;font-size:.82rem;font-variant-numeric:
 th,td{border-bottom:1px solid var(--line);padding:6px;text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--fg2);font-weight:600}
+table.quebra th,table.quebra td:first-child{white-space:normal}
 
 /* ---------- navegação: PC = menu lateral; celular = barra inferior + painel "Mais" ---------- */
 #app{padding-left:232px}
@@ -102,7 +103,7 @@ th{color:var(--fg2);font-weight:600}
 /* ---------- faixa de dados e avisos ---------- */
 #faixa:empty{display:none}
 .dados-de{font-size:.88rem;color:var(--fg2);margin:0 0 10px}
-.aviso{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:.92rem;overflow-wrap:anywhere}
+.aviso{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:.92rem;overflow-wrap:break-word}
 .aviso.forte{border-width:2px;font-weight:650;color:var(--vm);border-color:var(--vm);background:color-mix(in srgb,var(--vm) 14%,var(--surface))}
 #info{font-size:.8rem;margin:0 0 8px}
 #info:empty{display:none}
@@ -124,7 +125,7 @@ body.local .so-celular{display:block}
 .sem{--c:var(--vm);border:2px solid var(--c);border-left-width:9px;border-radius:12px;background:color-mix(in srgb,var(--c) 12%,var(--surface));padding:14px 16px;margin:0 0 12px;min-width:0}
 .sem.aguardar{--c:var(--vm)}.sem.perto{--c:var(--am)}.sem.cotar{--c:var(--lar)}.sem.sair{--c:var(--vd)}
 .sem.bloqueado,.sem.velho{--c:var(--cz);border-style:dashed}
-.sem .rot{font-weight:800;font-size:1.12rem;line-height:1.25;color:var(--c);overflow-wrap:anywhere}
+.sem .rot{font-weight:800;font-size:1.12rem;line-height:1.25;color:var(--c);overflow-wrap:break-word}
 .sem.cotar{border-width:3px;border-left-width:11px}
 .sem .mot{margin-top:6px;font-size:.92rem;color:var(--fg)}
 .sem .frase{margin-top:10px;font-size:1rem}
@@ -145,7 +146,7 @@ body.local .so-celular{display:block}
 
 /* vencimento em dinheiro */
 .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
-.tres>div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:.85rem;min-width:0;overflow-wrap:anywhere}
+.tres>div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:.85rem;min-width:0;overflow-wrap:break-word}
 .tres b{display:block;font-size:.95rem;font-variant-numeric:tabular-nums}
 @media (max-width:420px){.tres{grid-template-columns:minmax(0,1fr)}}
 
@@ -159,7 +160,7 @@ body.local .so-celular{display:block}
 .tipos{display:grid;gap:8px;margin:8px 0}
 .tipo{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;margin:0;font-size:1rem;color:var(--fg);cursor:pointer;min-width:0}
 .tipo input{margin:3px 0 0;flex:none;width:20px;height:20px}
-.tipo span{min-width:0;overflow-wrap:anywhere}
+.tipo span{min-width:0;overflow-wrap:break-word}
 .tipo small{display:block;color:var(--fg2);font-size:.82rem;margin-top:2px}
 .tipo.on{border:2px solid var(--s1);padding:9px 11px}
 .alerta{border:2px solid var(--vm);background:color-mix(in srgb,var(--vm) 14%,var(--surface));color:var(--fg);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:.95rem}
@@ -172,15 +173,15 @@ textarea.msgbox{height:auto;min-height:150px;resize:vertical;font-size:16px!impo
 /* detalhes */
 details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 12px;min-width:0}
 details summary{cursor:pointer;font-weight:650;min-height:24px}
-details dl{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:6px 14px;margin:10px 0 0}
+details dl{display:grid;grid-template-columns:minmax(0,1fr) fit-content(60%);gap:6px 14px;margin:10px 0 0}
 details dt{color:var(--fg2)}
-details dd{margin:0;text-align:right;overflow-wrap:anywhere}
+details dd{margin:0;text-align:right;overflow-wrap:break-word}
 
 /* carteira */
 .hero{border:2px solid var(--c);border-left-width:9px;border-radius:12px;background:color-mix(in srgb,var(--c) 12%,var(--surface));padding:16px;margin:0 0 12px}
 .hero.prej{--c:var(--vm)}.hero.luc{--c:var(--vd)}.hero.zero{--c:var(--cz)}
 .hero .rot{display:block;font-weight:800;font-size:1.05rem;color:var(--c)}
-.hero .valor{display:block;font-size:2.4rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin:2px 0 4px;overflow-wrap:anywhere}
+.hero .valor{display:block;font-size:2.4rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin:2px 0 4px;overflow-wrap:break-word}
 .linha-sw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;text-align:left;padding:12px 14px;margin:0 0 8px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--fg);min-height:64px}
 .linha-sw .n{font-weight:700}
 .linha-sw .v{font-weight:750;text-align:right;font-variant-numeric:tabular-nums}
@@ -195,7 +196,7 @@ details dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .of{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--grid)}
 .of:last-child{border-bottom:0}
 .of .d{text-align:right;font-weight:750;font-variant-numeric:tabular-nums}
-.cmp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-top:8px;font-size:.92rem}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) fit-content(65%);gap:4px 12px;margin-top:8px;font-size:.92rem}
 .cmp dt{color:var(--fg2)}.cmp dd{margin:0;text-align:right;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* documentos técnicos (quadro) */
@@ -214,7 +215,7 @@ details dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .ctrl .lbl b{font-size:1.15rem;color:var(--fg);font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;max-width:100%;min-width:0;padding:0;margin:6px 0 0;height:32px;border:0;background:transparent;accent-color:var(--s1)}
 .duas{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:10px;font-size:.92rem}
-.duas>div{padding:8px 10px;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.duas>div{padding:8px 10px;border-top:1px solid var(--line);min-width:0;overflow-wrap:break-word}
 .duas>div:nth-child(-n+3){border-top:0;font-weight:700;font-size:.8rem;color:var(--fg2);text-transform:uppercase;letter-spacing:.02em}
 .duas>div:nth-child(3n+2),.duas>div:nth-child(3n){text-align:right;font-variant-numeric:tabular-nums}
 .duas>div:nth-child(3n){background:rgba(127,127,127,.08);font-weight:650}
@@ -232,7 +233,7 @@ input[type=range]{width:100%;max-width:100%;min-width:0;padding:0;margin:6px 0 0
 .lista-sinais{margin:0;padding-left:18px}.lista-sinais li{margin:0 0 8px}
 
 /* ---- O que mudou */
-.tm{margin-top:10px}.tm td:first-child,.tm th:first-child{white-space:normal;overflow-wrap:anywhere}
+.tm{margin-top:10px}.tm td:first-child,.tm th:first-child{white-space:normal;overflow-wrap:break-word}
 .tm tr:last-child td{border-bottom:0}
 .mm{padding:10px 0;border-bottom:1px solid var(--grid)}.mm:first-of-type{padding-top:0}
 .mm .of{padding:0;border-bottom:0}
@@ -261,14 +262,14 @@ input[type=range]{width:100%;max-width:100%;min-width:0;padding:0;margin:6px 0 0
 #barra button[data-n]:not([data-n="0"])::after{position:absolute;top:5px;left:calc(50% + 7px)}
 
 /* ---- resposta do banco (roteiro, swap e carteira) */
-.resp{margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--am);border-radius:10px;font-size:.92rem;overflow-wrap:anywhere}
+.resp{margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--am);border-radius:10px;font-size:.92rem;overflow-wrap:break-word}
 .resp .bloco-t{margin:0}.resp p{margin:6px 0 0}
 .inf dl{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px 14px;margin:0}
-.inf dt{color:var(--fg2)}.inf dd{margin:0;text-align:right;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.inf dt{color:var(--fg2)}.inf dd{margin:0;text-align:right;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
 .aviso ul{margin:6px 0 0;padding-left:18px}.aviso li{margin:4px 0}
 
 /* ---- contexto de mercado e tabela da proposta */
-.ctx{margin:8px 0 0;padding-left:18px}.ctx li{margin:6px 0;overflow-wrap:anywhere}
+.ctx{margin:8px 0 0;padding-left:18px}.ctx li{margin:6px 0;overflow-wrap:break-word}
 .tprop{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
 .tprop th,.tprop td{padding:7px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
 .tprop th{border-top:0;font-size:.74rem;text-transform:uppercase;letter-spacing:.03em;color:var(--fg3)}
@@ -279,7 +280,7 @@ input[type=range]{width:100%;max-width:100%;min-width:0;padding:0;margin:6px 0 0
 .sinal{display:grid;grid-template-columns:minmax(0,1fr) fit-content(40%);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--grid)}
 .sinal:last-of-type{border-bottom:0}
 .sinal .sv{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
-.sinal .v{font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:.92rem}
+.sinal .v{font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:break-word;font-size:.92rem}
 .sinal .regra{font-size:.78rem;color:var(--fg3);margin-top:2px}
 tr.hoje td{font-weight:750;background:color-mix(in srgb,var(--s1) 14%,transparent)}
 @media (max-width:520px){.sinal{grid-template-columns:minmax(0,1fr)}.sinal .sv{flex-direction:row;justify-content:space-between;align-items:center;max-width:none;text-align:left}}
