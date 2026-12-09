@@ -882,7 +882,7 @@ function renderEntrada(){
   let h = `<div class="card"><div class="bloco-t">Leitura de hoje (${fD(E.data)})</div>
     <p style="margin:0 0 8px"><span class="chip ${lt[0]}">${esc(lt[1])}</span></p>
     <p style="margin:0">${esc(L.texto)}</p>
-    <div class="tres3">${E.grupos.map(g => `<div>${esc(g.titulo)}<b>${g.pontos > 0 ? '+' : g.pontos < 0 ? '−' : ''}${Math.abs(g.pontos)} de ${g.maximo}</b></div>`).join('')}</div>
+    <div class="tres3 g4">${E.grupos.map(g => `<div>${esc(g.titulo)}<b>${g.pontos > 0 ? '+' : g.pontos < 0 ? '−' : ''}${Math.abs(g.pontos)} de ${g.maximo}</b></div>`).join('')}</div>
     <p class="peq" style="margin:8px 0 0">Cada sinal vale +1 (a favor de quem recebe taxa fixa), 0 ou −1. Um novo swap ganha quando os juros longos caem.</p></div>`;
   const S = E.serie_longa || [];
   if (S.length > 10) {
@@ -994,10 +994,23 @@ function renderProposta(){
     <p style="margin:0 0 8px"><span class="chip ${cl[0]}">${cl[1]}</span></p>
     <p style="margin:0">${esc(Z.texto)}: <b>${Z.favor} a favor</b>, <b>${Z.contra} contra</b> e ${Z.total - Z.favor - Z.contra} neutros, em ${Z.total} critérios (detalhes abaixo).</p>
     <p class="peq" style="margin:8px 0 0">São regras fixas do app, escritas ao lado de cada critério. Não é recomendação: a decisão é sua.</p></div>`;
+  const W = Q.quem_ganha;
+  if (W && num(W.queda_12m)) {
+    const ce = (W.mesmo_estado && (W.mesmo_estado.episodios || 0) >= 4) ? W.mesmo_estado : null, ct = W.todos;
+    const linha = (c, rot) => !c ? '' : `<dt>${rot}</dt><dd>${Math.round(c.chance_ganhar * 100)}%<br><span class="peq">típico ${fRs(c.mediana)}</span></dd>`;
+    h += `<div class="card"><div class="bloco-t">Quem ganha em cada cenário</div>
+    <dl class="cmp">${num(W.margem_banco) ? `<dt>Banco e escritório: margem no primeiro dia, em qualquer cenário</dt><dd>R$ ${nf0(W.margem_banco)}</dd>` : ''}
+      <dt>Você: ganha se os juros do prazo caírem, em 12 meses, mais de</dt><dd>${W.queda_12m.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})} p.</dd>
+      <dt>Juros do prazo hoje → abaixo de</dt><dd>${fP2(W.juros_hoje)} → ${fP2(W.juros_para_ganhar_12m)}</dd>
+      ${linha(ce, `Chance de lucro em 12 meses, estados como o de hoje (${ce ? ce.episodios : ''} episódios)`)}
+      ${linha(ct, `Chance de lucro em 12 meses, todos os meses desde 2010 (${ct ? ct.casos : ''} meses)`)}
+      ${(ce || ct) ? `<dt>Nos cenários em que seus swaps atuais pioram, a proposta também perde</dt><dd>${(ce || ct).perde_junto} de ${(ce || ct).carteira_piora}</dd>` : ''}</dl>
+    <p class="peq" style="margin:8px 0 0">Premissa do app: a margem do banco e do escritório entra no primeiro dia, aconteça o que acontecer. Para você, a proposta só dá lucro se os juros longos caírem mais do que a curva já embute (a conta inclui o carrego de 12 meses). Ela não protege os swaps atuais: só reduz a perda deles quando os juros caem, e nesse caso eles já melhoram sozinhos. Cenários = variações de 12 meses que já aconteceram, aplicadas à taxa de hoje; não é previsão.</p></div>`;
+  }
   const S = Q.sinais || {}, L = S.leitura || {}, lt = LEIT_ENT[L.estado];
   h += `<div class="card"><div class="bloco-t">Onde a proposta fica nos sinais de entrada</div>
     ${lt ? `<p style="margin:0 0 8px"><span class="chip ${lt[0]}">${esc(lt[1])}</span></p>` : ''}
-    <div class="tres3">${(S.grupos || []).map(g => `<div>${esc(g.titulo)}<b>${g.pontos > 0 ? '+' : g.pontos < 0 ? '−' : ''}${Math.abs(g.pontos)} de ${g.maximo}</b></div>`).join('')}</div>
+    <div class="tres3 g4">${(S.grupos || []).map(g => `<div>${esc(g.titulo)}<b>${g.pontos > 0 ? '+' : g.pontos < 0 ? '−' : ''}${Math.abs(g.pontos)} de ${g.maximo}</b></div>`).join('')}</div>
     <dl class="cmp"><dt>Taxa oferecida × taxa justa para ${Number(P.pct_cdi).toLocaleString('pt-BR')}% do CDI</dt><dd>${fTaxa(P.taxa)} × ${num(H.taxa_justa) ? fTaxa(H.taxa_justa) : '—'}</dd>
       ${num(H.taxa_di_prazo) ? `<dt>Juros do prazo na B3 (taxa justa para 100% do CDI)</dt><dd>${fTaxa(H.taxa_di_prazo)}</dd>` : ''}
       ${num(P.taxa_justa_banco) ? `<dt>“Taxa justa” informada pelo banco</dt><dd>${fTaxa(P.taxa_justa_banco)}</dd>` : ''}
