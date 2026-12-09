@@ -633,7 +633,7 @@ function ofertaSalva(N){
 function linhaProposta(o){
   const n = (k, v, casas) => num(v) ? '|' + k + '=' + v.toFixed(casas) : '';
   return 'PROPOSTA' + n('valor', o.valor, 2) + n('taxa', o.taxa, 4) + n('cdi', o.cdi, 2) + (o.venc ? '|venc=' + o.venc : '') + (o.data ? '|data=' + o.data : '') +
-    n('justa', o.justa, 4) + n('saida', o.saida, 2) + n('rem', o.rem, 2);
+    n('justa', o.justa, 4) + n('saida', o.saida, 2) + n('rem', o.rem, 2) + (o.arq ? '|arq=' + o.arq : '');
 }
 function textoProposta(o){
   let t = `Proposta de novo swap recebida do banco: ${fR(o.valor)} a ${fTaxa(o.taxa)} ao ano, pagando ${o.cdi.toLocaleString('pt-BR')}% do CDI, vencimento ${fD(o.venc)}. Data da proposta: ${fD(o.data)}.`;
@@ -675,7 +675,7 @@ function renderNovo(){
     <textarea id="nsMsg" class="msgbox" readonly rows="10"></textarea>
     <div class="acoes"><a class="btn prim" id="nsMail" target="_blank" rel="noopener" href="#">Abrir e-mail</a><a class="btn" id="nsWa" target="_blank" rel="noopener" href="#">Abrir WhatsApp</a><button type="button" class="btn" id="nsCopiar">Copiar mensagem</button><button type="button" class="btn precisa-login" id="nsAnotar">Anotar no diário</button></div></div>
   <div class="card precisa-login"><div class="bloco-t">2. Registrar a resposta do banco</div>
-    <p class="peq" style="margin:0 0 4px">Quando a resposta chegar por e-mail ou WhatsApp, copie os números para cá. Ela fica guardada no diário, vira a “Última oferta do assessor” e o app passa a comparar os números do banco com a conta própria. Deixe em branco o que o banco não informou.</p>
+    <p class="peq" style="margin:0 0 4px">Quando a resposta chegar por e-mail ou WhatsApp, copie os números para cá. Ela fica guardada no diário, vira a “Última oferta do assessor” e o app passa a comparar os números do banco com a conta própria. Deixe em branco o que o banco não informou. Anexe também o print ou o documento do banco; se não der para digitar agora, envie só o arquivo.</p>
     <div class="lin"><label for="pValor">1. Valor da operação (R$)</label><input id="pValor" inputmode="decimal" placeholder="ex.: 100.000"></div>
     <div class="lin"><label for="pTaxa">2. Taxa fixa que você receberia (% ao ano)</label><input id="pTaxa" inputmode="decimal" placeholder="ex.: 19,00"></div>
     <div class="lin"><label for="pCdi">3. Percentual do CDI que você pagaria (%)</label><input id="pCdi" inputmode="decimal" placeholder="ex.: 135"></div>
@@ -685,6 +685,8 @@ function renderNovo(){
     <div class="lin"><label for="pSaida">7. Valor de saída no dia da contratação, segundo o banco (R$; use o sinal de menos se for contra você)</label><input id="pSaida" inputmode="decimal" placeholder="opcional"></div>
     <div class="lin"><label for="pRem">8. Remuneração do banco e do escritório (R$)</label><input id="pRem" inputmode="decimal" placeholder="opcional"></div>
     <label for="pObs">Observação (opcional)</label><textarea id="pObs" rows="2" maxlength="600"></textarea>
+    <label for="pArq">Print ou documento da proposta (foto, print ou PDF, até 10 MB)</label><input id="pArq" type="file" accept="image/*,application/pdf">
+    <p class="peq" style="margin:4px 0 0">O arquivo vai para a área privada e o PC o guarda na próxima atualização. Só o arquivo, sem os números, não entra nas contas: o PC avisa até os números serem digitados (por você, aqui, ou pelo Claude, lendo o arquivo).</p>
     <button class="pri" id="pBtn" type="button">Registrar a proposta</button>
     <div class="msg" id="pMsg"></div></div>
   <div class="card so-celular"><p style="margin:0">Para registrar a resposta do banco, use o app do celular (precisa de login).</p></div>
@@ -774,6 +776,29 @@ function renderNovo(){
       const lePct = id => { const t = $(id).value.trim().replace(/%/g, '').replace(/\s/g, ''); if (!t) return null; return /^\d{1,3}([.,]\d{1,4})?$/.test(t) ? Number(t.replace(',', '.')) : NaN; };
       const o = {valor: lePos('pValor'), taxa: lePct('pTaxa'), cdi: lePct('pCdi'), venc: $('pVenc').value, data: $('pData').value,
                  justa: lePct('pJusta'), saida: lerMeta($('pSaida').value), rem: lePos('pRem'), obs: $('pObs').value.trim()};
+      const arq = $('pArq').files[0];
+      if (arq && arq.size > 10 * 1024 * 1024) return pm('Arquivo maior que 10 MB.', 'err');
+      const subir = async () => {             // mesma área privada da tela Enviar; o PC baixa para entrada_assessor/
+        const ext = (arq.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const cam = 'proposta_' + (o.data || hojeISO()) + '_' + Date.now() + '.' + ext;
+        const up = await sb.storage.from('entrada').upload(cam, arq, { contentType: arq.type || undefined, upsert: false });
+        if (up.error) throw up.error;
+        return cam;
+      };
+      if (arq && o.valor == null && o.taxa == null && o.cdi == null) {        // só o arquivo
+        if (!o.data || o.data > hojeISO()) return pm('Informe a data da proposta (hoje ou antes).', 'err');
+        $('pBtn').disabled = true; pm('Enviando o arquivo…');
+        try {
+          const cam = await subir();
+          const ins = await sb.from('contatos_assessor').insert({data_contato: o.data, swap: 'novo', tipo: 'resposta_banco', canal: 'outro',
+            texto: ('PROPOSTA_ARQUIVO|arq=' + cam + '|data=' + o.data + '\nPrint ou documento da proposta de novo swap enviado pelo celular, sem os números digitados.' + (o.obs ? ' ' + o.obs : '')).slice(0, 2000)});
+          if (ins.error) throw ins.error;
+          $('pArq').value = '';
+          pm('Arquivo enviado e anotado no diário. Ele ainda não entra nas contas: digite os números aqui ou peça ao Claude para ler o arquivo no PC.', 'ok');
+        } catch (e) { pm('Não foi possível enviar: ' + (e.message || e), 'err'); }
+        finally { $('pBtn').disabled = false; }
+        return;
+      }
       if (!num(o.valor) || o.valor < 10000 || o.valor > 2000000) return pm('Informe o valor da operação (entre R$ 10 mil e R$ 2 milhões).', 'err');
       if (!num(o.taxa) || o.taxa < 5 || o.taxa > 40) return pm('Informe a taxa fixa em % ao ano (por exemplo, 19,00).', 'err');
       if (!num(o.cdi) || o.cdi < 80 || o.cdi > 200) return pm('Informe o percentual do CDI (por exemplo, 135).', 'err');
@@ -782,10 +807,13 @@ function renderNovo(){
       if ([o.justa, o.rem].some(x => x != null && !num(x)) || (o.saida != null && isNaN(o.saida))) return pm('Algum valor opcional não foi reconhecido.', 'err');
       if (num(o.justa) && (o.justa < 5 || o.justa > 40)) return pm('A taxa justa informada parece fora do normal; confira.', 'err');
       $('pBtn').disabled = true; pm('Registrando…');
+      try { if (arq) o.arq = await subir(); }
+      catch (e) { $('pBtn').disabled = false; return pm('Não foi possível enviar o arquivo: ' + (e.message || e), 'err'); }
       const ins = await sb.from('contatos_assessor').insert({data_contato: o.data, swap: 'novo', tipo: 'resposta_banco', canal: 'email',
         texto: (linhaProposta(o) + '\n' + textoProposta(o)).slice(0, 2000), cotacao_informada: num(o.saida) ? o.saida : null});
       $('pBtn').disabled = false;
       if (ins.error) return pm('Não foi possível registrar: ' + ins.error.message, 'err');
+      $('pArq').value = '';
       try { localStorage.setItem(CHAVE_OFERTA, JSON.stringify({valor: o.valor, taxa: o.taxa, data: o.data})); } catch (e) {}
       pm('Registrada no diário. Já aparece como “Última oferta do assessor” neste aparelho; a comparação com a conta própria entra na próxima atualização do PC (20h30).', 'ok');
       setTimeout(renderNovo, 2500);
@@ -982,13 +1010,15 @@ function renderProposta(){
   const sec = $('tela-proposta');
   if (!R) { sec.innerHTML = vazioResumo(); return; }
   const Q = R.proposta;
-  if (!Q) { sec.innerHTML = `<div class="card"><h2>Proposta do assessor</h2><p class="mut">Nenhuma proposta do banco avaliada ainda. Quando o assessor mandar uma, registre em “Novo swap” → “Registrar a resposta do banco”; o PC avalia na próxima atualização (20h30).</p><div class="acoes"><button type="button" class="btn" data-ir="novo">Ir para Novo swap</button></div></div>`;
+  if (!Q) { sec.innerHTML = `<div class="card"><h2>Proposta do assessor</h2><p class="mut">Nenhuma proposta do banco avaliada ainda. Quando o assessor mandar uma, registre em “Novo swap” → “Registrar a resposta do banco” (dá para anexar o print ou o documento do banco); o PC avalia na próxima atualização (20h30).</p><div class="acoes"><button type="button" class="btn" data-ir="novo">Ir para Novo swap</button></div></div>`;
     sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir)); return; }
   const P = Q.proposta, H = Q.hoje, C = Q.carteira, K = Q.risco, Z = Q.resumo, cl = CLS_PROP[Z.classe] || CLS_PROP.mista;
   const fP = v => v == null ? '—' : fRs(v);
   let h = `<div class="card destaque-card"><div class="bloco-t">Proposta recebida em ${fD(P.data)}${Q.idade_dias > 0 ? ' (' + Q.idade_dias + (Q.idade_dias === 1 ? ' dia' : ' dias') + ' atrás)' : ''}</div>
     <p style="margin:0;font-size:1.05rem"><b>${esc(descProposta(P))}</b>.</p>
     <p class="peq" style="margin:6px 0 0">${esc(P.nota || '')} Esta tela só mostra como ficaria se você aceitasse: as telas dos seus swaps não mudam.</p>
+    <p class="peq" style="margin:6px 0 0">${P.arquivo ? `Print ou documento do banco anexado: guardado no PC (${esc(P.arquivo)}).` : 'Sem print ou documento do banco anexado.'}</p>
+    <div class="acoes"><button type="button" class="btn" data-ir="novo" data-alvo="pArq">Registrar outra proposta (com o print)</button></div>
     ${(Q.avisos || []).map(a => `<div class="aviso" style="margin:8px 0 0">${esc(a)}</div>`).join('')}</div>`;
   h += `<div class="card"><div class="bloco-t">Risco × benefício</div>
     <p style="margin:0 0 8px"><span class="chip ${cl[0]}">${cl[1]}</span></p>
@@ -1069,7 +1099,10 @@ function renderProposta(){
   h += `<p class="nota">${esc(Q.nota)}</p>`;
   sec.innerHTML = h;
   rotularTabelas(sec);
-  sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir));
+  sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => {
+    abrir(b.dataset.ir);
+    if (b.dataset.alvo) setTimeout(() => { const e = $(b.dataset.alvo); if (e) e.scrollIntoView({block: 'center'}); }, 300);
+  });
   let tp = 'cotacao';
   const mail = $('propMail'), wa = $('propWa');
   const travar = on => [mail, wa].forEach(a => { a.classList.toggle('desab', on); a.setAttribute('aria-disabled', on ? 'true' : 'false'); });
@@ -1386,7 +1419,7 @@ function renderDiario(){
   $('dLista').innerHTML = DIARIO.length ? DIARIO.map(r => `<div class="card">
       <div class="peq"><b>${fD(r.data_contato)}</b> · ${esc(D_SWAP[r.swap] || r.swap)} · ${esc(D_TIPO[r.tipo] || r.tipo)} · por ${esc(D_CANAL[r.canal] || r.canal)}</div>
       ${r.cotacao_informada != null ? `<div style="margin-top:6px">Valor informado pelo banco: <b class="${cor(+r.cotacao_informada)}">${fRs(+r.cotacao_informada)}</b></div>` : ''}
-      <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">${esc(String(r.texto || '').replace(/^PROPOSTA\|[^\n]*\n?/, ''))}</p>
+      <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">${esc(String(r.texto || '').replace(/^PROPOSTA(_ARQUIVO)?\|[^\n]*\n?/, ''))}</p>
       <div class="nota" style="margin:6px 0 0">anotado em ${fdt(r.criado_em)}</div></div>`).join('')
     : '<div class="card"><p class="mut">Nenhum registro ainda.</p></div>';
 }
