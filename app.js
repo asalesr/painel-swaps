@@ -44,6 +44,7 @@ const TELAS = [
   {id:'s35',      rot:'2035',                grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
   {id:'s30b',     rot:'2030 maior',          grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
   {id:'carteira', rot:'Carteira',            grupo:'Seus swaps',   icone:'carteira', tipo:'carteira', dados:true},
+  {id:'evolucao', rot:'Evolução em %',       grupo:'Seus swaps',   icone:'cenarios', tipo:'evolucao', dados:true},
   {id:'novo',     rot:'Novo swap',           grupo:'Mercado e novo swap',icone:'novo',     tipo:'novo', dados:true, destaque:true},
   {id:'mudou',    rot:'O que mudou',         grupo:'Mercado e novo swap',icone:'mudou',    tipo:'mudou', dados:true},
   {id:'entrada',  rot:'Sinais de entrada',   grupo:'Mercado e novo swap',icone:'sinais',   tipo:'entrada', dados:true},
@@ -259,6 +260,7 @@ async function abrir(v, urg){
   if (t.tipo === 'swap') renderSwap(t.id);
   else if (t.tipo === 'carteira') renderCarteira();
   else if (t.tipo === 'saida') renderSaida();
+  else if (t.tipo === 'evolucao') renderEvolucao();
   else if (t.tipo === 'conferencia') renderConferencia();
   else if (t.tipo === 'novo') renderNovo();
   else if (t.tipo === 'inflacao') renderInflacao();
@@ -500,8 +502,9 @@ function renderSwap(id){
   const sec = $('tela-' + id), s = swapPorId(id);
   if (!R) { sec.innerHTML = vazioResumo(); return; }
   if (!s) { sec.innerHTML = '<div class="card"><p>Este swap não está no resumo enviado.</p></div>'; return; }
-  sec.innerHTML = blocoSemaforo(s) + `<div class="grade">${blocoFalta(s)}${blocoEsperar(s)}</div><div class="grade">${blocoChance(s)}${blocoSeNao(s)}</div>` +
+  sec.innerHTML = blocoSemaforo(s) + blocoPct(s.id) + `<div class="grade">${blocoFalta(s)}${blocoEsperar(s)}</div><div class="grade">${blocoChance(s)}${blocoSeNao(s)}</div>` +
     (s.serie && s.serie.length > 1 ? blocoGrafico(s) : '') + blocoBanco(s) + blocoPedido(s) + blocoContrato(s);
+  ligarEvo(sec);
   const g = sec.querySelector('.graf'); if (g) g._g = {serie:s.serie, meta:s.meta};
   const ir = sec.querySelector('[data-ir-pedir]'); if (ir) ir.onclick = () => sec.querySelector('#pedir-' + s.id).scrollIntoView({behavior:'smooth', block:'start'});
   ligarPedido(sec, s);
@@ -565,6 +568,7 @@ function renderCarteira(){
   const metas = (R.swaps || []).map(s => s.meta), metaTot = metas.every(num) ? metas.reduce((a, b) => a + b, 0) : null;
   const todosZero = metas.length && metas.every(m => m === 0);
   let h = `<div class="hero ${tipo}"><span class="rot">${rot}</span><b class="valor" data-k="carteira_valor_hoje">${fR(C.valor_hoje)}</b><div class="sub-p">é o que a carteira toda valeria se os três swaps fossem encerrados hoje (estimativa)${num(C.erro_reais) ? `, com margem de erro de ± <span data-k="carteira_erro">${fR(C.erro_reais)}</span>` : ''}. O valor que vale é a cotação que o banco informar.${C.swaps_com_cotacao ? ` Com ${C.swaps_com_cotacao === 1 ? 'a cotação de saída registrada' : 'as cotações de saída registradas'}, o valor para sair de tudo hoje seria perto de <b>${fRs(C.valor_saida)}</b>${Math.round(C.desconto_saida) < 0 ? ` (${fR(C.desconto_saida)} a mais do que o valor de mercado)` : ''}.` : ''}</div></div>`;
+  h += blocoPct('carteira');
   h += '<div class="bloco-t">Cada swap</div>' + ordem.map(s => {
     const st = statusEf(s);
     return `<button type="button" class="linha-sw" data-ir="${s.id}"><span class="n">${esc(s.rotulo)}</span><span class="v ${cor(s.valor_hoje)}" data-k="${s.id}_valor_hoje">${fRs(s.valor_hoje)}</span><span class="m">Meta: ${esc(fMeta(s.meta))}</span><span class="chip ${st}">${SEM[st].c}</span></button>`;
@@ -597,6 +601,7 @@ function renderCarteira(){
   if (C.caixa_2030) h += `<div class="card"><div class="bloco-t">Os swaps de 2030 até o vencimento</div><p style="margin:0">Se os dois forem até o vencimento (${fD(C.caixa_2030.data)})${C.caixa_2030.prob ? `, o que acontece em ${faixaCurta(C.caixa_2030.prob)} das simulações` : ''}, você paga ou recebe a diferença em dinheiro. É o dinheiro que precisa estar disponível nessa data:</p><div class="tres">${[['Cenário bom', C.caixa_2030.bom, 'bom'], ['Cenário médio', C.caixa_2030.medio, 'medio'], ['Cenário ruim', C.caixa_2030.ruim, 'ruim']].map(([n2, v, k]) => `<div>${n2}<b class="${cor(v)}" data-k="carteira_caixa_${k}">${pagaRec(v)}</b></div>`).join('')}</div></div>`;
   if (C.serie && C.serie.length > 1) h += `<div class="card"><div class="bloco-t">Valor estimado da carteira nos últimos 12 meses</div><div class="graf" data-g="carteira"></div><div class="leg"><span>Linha azul: total dos três swaps</span>${metaTot == null ? '' : `<span>Tracejada: soma das metas, ${esc(fMeta(metaTot))}</span>`}</div></div>`;
   sec.innerHTML = h;
+  ligarEvo(sec);
   const g = sec.querySelector('.graf'); if (g) g._g = {serie:C.serie, meta:metaTot};
   sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir));
   redesenharGraficos();
@@ -837,7 +842,7 @@ const fMesCurto = m => MESES[+String(m).slice(5,7) - 1] + '/' + String(m).slice(
 const fP2 = v => num(v) ? v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) + '%' : '—';
 const fVar = v => !num(v) ? '—' : (Math.abs(v) < 0.005 ? 'igual' : (v > 0 ? 'subiu ' : 'caiu ') + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) + (Math.abs(v) >= 2 ? ' pontos' : ' ponto'));
 // gráfico simples de linhas em % (SVG próprio). linhas: [{serie:[[rotulo, valor]], cor, tracejar:[rotulos]}]
-function graficoPct(linhas, rotX){
+function graficoPct(linhas, rotX, desc){
   const W = 340, H = 150, pl = 34, pr = 8, pt = 8, pb = 20;
   const todos = linhas.flatMap(l => l.serie.map(p => p[1])); if (todos.length < 2) return '';
   let lo = Math.floor(Math.min(...todos) - 0.3), hi = Math.ceil(Math.max(...todos) + 0.3); if (hi - lo < 2) hi = lo + 2;
@@ -851,7 +856,7 @@ function graficoPct(linhas, rotX){
     const u = l.serie[l.serie.length - 1]; g += `<circle cx="${X(n - 1).toFixed(1)}" cy="${Y(u[1]).toFixed(1)}" r="3.4" fill="${l.cor}"/>`;
   });
   g += `<text x="${pl}" y="${H - 5}">${esc(rotX[0])}</text><text x="${((pl + W - pr) / 2).toFixed(0)}" y="${H - 5}" text-anchor="middle">${esc(rotX[1])}</text><text x="${W - pr}" y="${H - 5}" text-anchor="end">${esc(rotX[2])}</text>`;
-  return `<svg class="gpct" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico dos últimos 24 meses">${g}</svg>`;
+  return `<svg class="gpct" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(desc || 'Gráfico dos últimos 24 meses')}">${g}</svg>`;
 }
 function cartaoInflacao(titulo, B, nomeIndice, meta, extra){
   if (!B || !B.serie || B.serie.length < 2) return `<div class="card"><div class="bloco-t">${titulo}</div><p class="mut">Sem dados nesta atualização.</p></div>`;
@@ -1128,6 +1133,72 @@ function renderProposta(){
   atualizar();
 }
 
+// ---- evolução em %: valor estimado de saída ÷ valor contratado, dia a dia (mesma base que o assessor usa ao falar em “6%”)
+const fPc = (v, c = 1) => !num(v) ? '—' : (Math.abs(v) < 0.5 * Math.pow(10, -c) ? '' : v > 0 ? '+' : '−') + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:c, maximumFractionDigits:c}) + '%';
+const EVO = {ref: null, alvo: 'carteira', todos: false};
+function dadosEvo(){
+  const ls = ['s30a', 's35', 's30b'].map(swapPorId).filter(s => s && s.serie && s.serie.length > 1 && s.contrato && num(s.contrato.valor))
+    .map((s, i) => ({id: s.id, rot: s.rotulo, N: s.contrato.valor, serie: s.serie, cor: ['var(--am)', 'var(--s1)', 'var(--s3)'][i]}));
+  const C = R.carteira;
+  if (ls.length !== 3 || !C || !C.serie || C.serie.length < 2) return null;
+  return [...ls, {id: 'carteira', rot: 'Carteira', N: ls.reduce((a, l) => a + l.N, 0), serie: C.serie, cor: 'var(--fg)'}];
+}
+const evoEm = (l, d) => { let r = null; for (const p of l.serie) { if (p[0] <= d) r = p; else break; } return r || l.serie[0]; };   // último pregão até a data
+function marcosEvo(D){
+  const s = D[3].serie, pior = s.reduce((a, b) => b[1] < a[1] ? b : a), melhor = s.reduce((a, b) => b[1] > a[1] ? b : a), c = R.conferencia && R.conferencia.cliente;
+  return {pior: pior[0], melhor: melhor[0], ini: s[0][0], cliente: c ? c.entrada : null};
+}
+function blocoPct(id){
+  const D = dadosEvo(); if (!D) return '';
+  const l = D.find(x => x.id === id), m = marcosEvo(D), v = l.serie[l.serie.length - 1][1], a = evoEm(l, m.pior)[1];
+  return `<div class="card"><div class="bloco-t">Em porcentagem do valor contratado (${fR(l.N)})</div><dl class="cmp">
+    <dt>Resultado se encerrar hoje</dt><dd class="${cor(v)}">${fPc(v / l.N * 100)}</dd>
+    <dt>Recuperado desde o pico dos juros (${fD(m.pior)})</dt><dd class="${cor(v - a)}">${fPc((v - a) / l.N * 100)}</dd></dl>
+    <div class="acoes"><button type="button" class="btn" data-evo="${id}">Ver dia a dia</button></div></div>`;
+}
+const ligarEvo = sec => sec.querySelectorAll('[data-evo]').forEach(b => b.onclick = () => { EVO.alvo = b.dataset.evo; abrir('evolucao'); });
+function renderEvolucao(){
+  const sec = $('tela-evolucao');
+  if (!R) { sec.innerHTML = vazioResumo(); return; }
+  const D = dadosEvo();
+  if (!D) { sec.innerHTML = '<div class="card"><p class="mut">Sem histórico suficiente no resumo enviado.</p></div>'; return; }
+  const m = marcosEvo(D), dias = D[3].serie.map(p => p[0]), fim = dias[dias.length - 1];
+  if (!EVO.ref || EVO.ref < dias[0] || EVO.ref >= fim) EVO.ref = m.pior;
+  const ref = evoEm(D[3], EVO.ref)[0];
+  const X = D.map(l => { const a = evoEm(l, ref)[1], v = l.serie[l.serie.length - 1][1]; return {...l, a, v, g: v - a}; }), T = X[3];
+  const bt = (d, t, s) => d && d < fim ? `<button type="button" data-ref="${d}" class="${d === ref ? 'on' : ''}"><span>${t}</span><small>${fD(d)}${s}</small></button>` : '';
+  let h = `<div class="card"><div class="bloco-t">Contar a partir de</div><div class="presets" role="group" aria-label="Data de partida">
+    ${bt(m.pior, 'Pico dos juros', ': seu pior dia')}${bt(m.cliente, 'Entrada da cliente', '')}${bt(m.melhor, 'Fundo dos juros', ': seu melhor dia')}</div>
+    <label for="evoData">Outra data</label><input id="evoData" type="date" min="${dias[0]}" max="${dias[dias.length - 2]}" value="${ref}"></div>`;
+  h += `<div class="hero ${T.g < 0 ? 'prej' : 'luc'}"><span class="rot">${T.g < 0 ? 'A CARTEIRA PIOROU' : 'A CARTEIRA RECUPEROU'}</span><b class="valor">${fPc(T.g / T.N * 100)}</b><div class="sub-p"><b>${fRs(T.g)}</b> de ${fD(ref)} a ${fD(fim)}, sobre ${fR(T.N)} contratados. Se encerrar hoje, o resultado ainda é de <b>${fRs(T.v)}</b> (${fPc(T.v / T.N * 100)}).</div></div>`;
+  h += `<div class="card"><div class="bloco-t">Cada swap no período</div><div class="tw"><table class="resp"><thead><tr><th>Swap</th><th>Em ${fD(ref)}</th><th>Hoje</th><th>Variação</th><th>Variação em R$</th></tr></thead><tbody>
+    ${X.map(x => `<tr${x.id === 'carteira' ? ' class="hoje"' : ''}><td><b>${esc(x.rot)}</b></td><td class="${cor(x.a)}">${fPc(x.a / x.N * 100)}</td><td class="${cor(x.v)}">${fPc(x.v / x.N * 100)}</td><td class="${cor(x.g)}"><b>${fPc(x.g / x.N * 100)}</b></td><td class="${cor(x.g)}">${fRs(x.g)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="peq" style="margin:8px 0 0">Variação positiva é perda que diminuiu. Só vira lucro quando a coluna “Hoje” passa de zero.</p></div>`;
+  const G = X.map(x => ({serie: x.serie.filter(p => p[0] >= ref).map(p => [p[0], (p[1] - x.a) / x.N * 100]), cor: x.cor})), gs = G[3].serie, dm = d => fD(d).slice(0, 5);
+  if (gs.length > 2) h += `<div class="card"><div class="bloco-t">Variação acumulada desde ${fD(ref)}</div>${graficoPct(G, [dm(gs[0][0]), dm(gs[Math.floor(gs.length / 2)][0]), dm(fim)], 'Variação acumulada em % do valor contratado, por swap e na carteira')}
+    <div class="leg2">${X.map(x => `<span><i style="background:${x.cor}"></i>${esc(x.rot)} ${fPc(x.g / x.N * 100)}</span>`).join('')}</div></div>`;
+  const c = R.conferencia && R.conferencia.cliente;
+  if (c) {
+    const Z = D.map(l => { const g = evoEm(l, c.saida)[1] - evoEm(l, c.entrada)[1]; return {...l, g}; });
+    h += `<div class="card"><div class="bloco-t">Você × a cliente do assessor (${fD(c.entrada)} a ${fD(c.saida)})</div><div class="tw"><table class="resp"><thead><tr><th>Quem</th><th>Variação</th><th>Em R$</th></tr></thead><tbody>
+      <tr><td><b>Cliente, com swap novo (segundo ele)</b></td><td class="pos">+${c.pct_informado}%</td><td class="pos">${fRs(c.recebido)}</td></tr>
+      ${Z.map(z => `<tr${z.id === 'carteira' ? ' class="hoje"' : ''}><td><b>${z.id === 'carteira' ? 'Sua carteira, sem swap novo' : 'Seu ' + esc(z.rot)}</b></td><td class="${cor(z.g)}">${fPc(z.g / z.N * 100)}</td><td class="${cor(z.g)}">${fRs(z.g)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="peq" style="margin:8px 0 0">Não é o mesmo tipo de ganho. O dela é lucro recebido, já descontado o custo de entrada. O seu é perda que diminuiu, estimada e ainda em aberto. Os percentuais usam o valor contratado; o dela não pôde ser conferido.</p></div>`;
+  }
+  const L = X.find(x => x.id === EVO.alvo) || T, S = L.serie, i0 = S.findIndex(p => p[0] >= ref), linhas = [];
+  for (let i = S.length - 1; i >= i0; i--) linhas.push([S[i][0], S[i][1] / L.N * 100, i > i0 ? (S[i][1] - S[i - 1][1]) / L.N * 100 : null, (S[i][1] - L.a) / L.N * 100]);
+  h += `<div class="card" id="evoDia"><div class="bloco-t">Dia a dia</div><label for="evoAlvo">Mostrar</label><select id="evoAlvo">${X.slice().reverse().map(x => `<option value="${x.id}"${x.id === L.id ? ' selected' : ''}>${esc(x.rot)}</option>`).join('')}</select>
+    <table class="evo" style="margin-top:8px"><thead><tr><th>Dia</th><th>Se encerrasse</th><th>No dia</th><th>Desde ${dm(ref)}</th></tr></thead><tbody>
+    ${(EVO.todos ? linhas : linhas.slice(0, 20)).map(r => `<tr><td>${linhas.length > 200 ? fD(r[0]) : dm(r[0])}</td><td class="${cor(r[1] * 100)}">${fPc(r[1])}</td><td class="${cor(r[2] * 100)}">${r[2] == null ? '—' : fPc(r[2])}</td><td class="${cor(r[3] * 100)}"><b>${fPc(r[3])}</b></td></tr>`).join('')}</tbody></table>
+    ${linhas.length > 20 ? `<div class="acoes"><button type="button" class="btn" id="evoTodos">${EVO.todos ? 'Mostrar só os 20 últimos' : 'Mostrar os ' + linhas.length + ' pregões'}</button></div>` : ''}</div>
+    <p class="nota">Conta: valor estimado de saída ÷ valor contratado de cada swap. São estimativas pela curva do dia; o valor que vale é o preço firme do banco. O histórico desta tela vai até ${fD(dias[0])}.</p>`;
+  sec.innerHTML = h; rotularTabelas(sec);
+  sec.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => { EVO.ref = b.dataset.ref; EVO.todos = false; renderEvolucao(); });
+  $('evoData').onchange = e => { const v = e.target.value; if (v && v >= dias[0] && v < fim) { EVO.ref = v; EVO.todos = false; renderEvolucao(); } };
+  $('evoAlvo').onchange = e => { EVO.alvo = e.target.value; renderEvolucao(); $('evoDia').scrollIntoView(); };
+  if ($('evoTodos')) $('evoTodos').onclick = () => { EVO.todos = !EVO.todos; renderEvolucao(); $('evoDia').scrollIntoView(); };
+}
+
 // ---- plano de saída (painel/saida.py): custo de sair hoje, o que se ganha ou perde esperando, juros que cada meta exige
 const fPt = v => num(v) ? (v <= 0 ? 'já dá' : v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' p.') : '—';
 function msgSaida(tipo){
@@ -1143,6 +1214,7 @@ function renderSaida(){
   if (!S) { sec.innerHTML = '<div class="card"><h2>Plano de saída</h2><p class="mut">Estes dados entram na próxima atualização do PC (20h30).</p></div>'; return; }
   const pc = v => Math.round(v * 100) + '%', M = S.metas, Y = S.ano, he = S.historia.mesmo_estado, ht = S.historia.todos, E = S.estado || {};
   let h = `<div class="hero ${S.total < 0 ? 'prej' : 'luc'}"><span class="rot">SAIR DOS TRÊS HOJE</span><b class="valor">${fRs(S.total)}</b><div class="sub-p">Estimativa de ${fD(S.data)}. Cada ponto que os juros longos caírem melhora a carteira em cerca de <b>${fR(S.por_ponto)}</b>; cada ponto que subirem piora em valor parecido.</div></div>`;
+  h += blocoPct('carteira');
   h += `<div class="card"><div class="bloco-t">Onde você está no último ano</div><dl class="cmp">
     <dt>Pior dia (${fD(Y.pior.data)})</dt><dd class="neg">${fRs(Y.pior.valor)}</dd>
     <dt>Hoje</dt><dd class="${cor(S.total)}">${fRs(S.total)}</dd>
@@ -1176,6 +1248,7 @@ function renderSaida(){
   const porMsg = t => { const m = msgSaida(t), k = linksContato(t === 'firme' ? 'Pedido de preço firme de saída dos três swaps — Anderson' : 'Swaps: encerramento em partes — Anderson', m);
     $('saiTxt').value = m; $('saiMail').href = k.mail; $('saiWa').href = k.wa; sec.querySelectorAll('[data-ts]').forEach(b => b.classList.toggle('on', b.dataset.ts === t)); };
   sec.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => porMsg(b.dataset.ts));
+  ligarEvo(sec);
   $('saiCopiar').onclick = e => copiarTexto($('saiTxt'), e.currentTarget);
   porMsg('firme');
 }

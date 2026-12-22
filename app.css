@@ -291,6 +291,10 @@ tr.hoje td{font-weight:750;background:color-mix(in srgb,var(--s1) 14%,transparen
 label.chk{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:.92rem;cursor:pointer}
 label.chk input{width:20px;height:20px;margin-top:2px;flex:none}
 a.btn.desab{opacity:.45}
+:root{--s3:#c3a1f5}:root[data-theme="light"]{--s3:#7446c4}
+.evo{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+.evo th,.evo td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--line)}
+.evo th{color:var(--fg2);font-weight:600;font-size:.8rem}.evo th:first-child,.evo td:first-child{text-align:left}
 .presets button[disabled]{opacity:.5;cursor:not-allowed}
 .tw:has(table.resp){container-type:inline-size}
 @container (max-width:540px){
