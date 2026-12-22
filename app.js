@@ -17,6 +17,7 @@ const AJUSTE_JS = "<script>\n(function(){\n  if (window.innerWidth > 640) return
 // 1. LISTA ÚNICA DE TELAS (fonte da verdade: o menu, a barra inferior e o título saem daqui)
 // ====================================================================================================
 const ICONES = {
+  saida:    '<path d="M14 4H5v16h9M10 12h11m0 0-4-4m4 4-4 4"/>',
   swap:     '<path d="M4 8h13m0 0-3.5-3.5M17 8l-3.5 3.5M20 16H7m0 0 3.5-3.5M7 16l3.5 3.5"/>',
   carteira: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l2-3h10l2 3M16 14h2"/>',
   novo:     '<path d="M12 5v14M5 12h14"/>',
@@ -36,17 +37,19 @@ const ICONES = {
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>`;
 const TELAS = [
+  {id:'saida',    rot:'Plano de saída', curto:'Saída',      grupo:'Para decidir', icone:'saida',    barra:true, tipo:'saida', dados:true, destaque:true},
   {id:'agenda',   rot:'Agenda de alertas',   grupo:'Para decidir', icone:'agenda',   tipo:'agenda', dados:true, destaque:true},
   {id:'proposta', rot:'Proposta do assessor',grupo:'Para decidir', icone:'proposta', tipo:'proposta', dados:true},
   {id:'s30a',     rot:'2030 menor',          grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
   {id:'s35',      rot:'2035',                grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
   {id:'s30b',     rot:'2030 maior',          grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
-  {id:'carteira', rot:'Carteira',            grupo:'Seus swaps',   icone:'carteira', barra:true, tipo:'carteira', dados:true},
+  {id:'carteira', rot:'Carteira',            grupo:'Seus swaps',   icone:'carteira', tipo:'carteira', dados:true},
   {id:'novo',     rot:'Novo swap',           grupo:'Mercado e novo swap',icone:'novo',     tipo:'novo', dados:true, destaque:true},
   {id:'mudou',    rot:'O que mudou',         grupo:'Mercado e novo swap',icone:'mudou',    tipo:'mudou', dados:true},
   {id:'entrada',  rot:'Sinais de entrada',   grupo:'Mercado e novo swap',icone:'sinais',   tipo:'entrada', dados:true},
   {id:'bc',       rot:'Copom e Fed',         grupo:'Mercado e novo swap',icone:'bc',       tipo:'bc', dados:true},
   {id:'inflacao', rot:'Inflação e juros',    grupo:'Mercado e novo swap',icone:'cenarios', tipo:'inflacao', dados:true},
+  {id:'conferencia', rot:'Conferência do assessor', grupo:'Assessor', icone:'proposta', tipo:'conferencia', dados:true},
   {id:'diario',   rot:'Diário do assessor',  grupo:'Assessor',     icone:'diario',   tipo:'diario', login:true},
   {id:'roteiro',  rot:'O que pedir ao banco',grupo:'Assessor',     icone:'pedir',    tipo:'roteiro'},
   {id:'enviar',   rot:'Enviar',              grupo:'Assessor',     icone:'enviar',   tipo:'enviar', login:true},
@@ -55,8 +58,8 @@ const TELAS = [
   {id:'panorama', rot:'Panorama',            grupo:'Técnico',      icone:'panorama', tipo:'doc', login:true},
   {id:'dados',    rot:'Dados',               grupo:'Técnico',      icone:'dados',    tipo:'dados', login:true},
 ];
-const TELA_INICIAL = 's30a';
-const CHAVE_ABA = 'abaSwapsV2';
+const TELA_INICIAL = 'saida';
+const CHAVE_ABA = 'abaSwapsV3';
 let ATUAL = null;
 
 function montarNav(){
@@ -66,7 +69,7 @@ function montarNav(){
     `<div class="grp${g.itens.every(t => t.barra) ? ' g-barra' : ''}">${esc(g.n)}</div>` +
     g.itens.map(t => `<button type="button" data-s="${t.id}" class="${t.barra ? 'na-barra' : ''}${t.destaque ? ' destaque' : ''}">${svg(t.icone)}<span>${esc(t.rot)}</span></button>`).join('')
   ).join('');
-  $('barra').innerHTML = TELAS.filter(t => t.barra).map(t => `<button type="button" data-s="${t.id}">${svg(t.icone)}<span>${esc(t.rot)}</span></button>`).join('')
+  $('barra').innerHTML = TELAS.filter(t => t.barra).map(t => `<button type="button" data-s="${t.id}">${svg(t.icone)}<span>${esc(t.curto || t.rot)}</span></button>`).join('')
     + `<button type="button" data-mais="1">${svg('mais')}<span>Mais</span></button>`;
   $('nav').querySelectorAll('button').forEach(b => b.onclick = () => abrir(b.dataset.s));
   $('barra').querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -255,6 +258,8 @@ async function abrir(v, urg){
   marcarNav(); renderFaixa(t);
   if (t.tipo === 'swap') renderSwap(t.id);
   else if (t.tipo === 'carteira') renderCarteira();
+  else if (t.tipo === 'saida') renderSaida();
+  else if (t.tipo === 'conferencia') renderConferencia();
   else if (t.tipo === 'novo') renderNovo();
   else if (t.tipo === 'inflacao') renderInflacao();
   else if (t.tipo === 'entrada') renderEntrada();
@@ -751,8 +756,9 @@ function renderNovo(){
     if (num(O.custo_entrada_proprio) || num(O.saida_dia0) || num(O.taxa_justa_banco)) {
       q += `<div class="duas"><div>No dia da entrada</div><div>Banco</div><div>Conta própria</div>` +
         lin('Taxa justa de mercado', num(O.taxa_justa_banco) ? fTaxa(O.taxa_justa_banco) : 'não informou', num(O.taxa_justa_propria) ? fTaxa(O.taxa_justa_propria) : '—') +
-        lin('Valor de saída no primeiro dia', num(O.saida_dia0) ? fRs(O.saida_dia0) : (O.saida_dia0_texto ? esc(O.saida_dia0_texto) : 'não informou'), num(O.custo_entrada_proprio) ? fRs(O.custo_entrada_proprio) : '—') + '</div>';
-      if (num(O.saida_dia0) && num(O.custo_entrada_proprio)) { const df = O.saida_dia0 - O.custo_entrada_proprio;
+        (O.na_data ? lin('Taxa justa no dia da proposta', '—', fTaxa(O.na_data.taxa_justa)) + lin('Valor no primeiro dia, no dia da proposta', num(O.saida_dia0) ? fRs(O.saida_dia0) : 'não informou', fRs(O.na_data.valor)) : '') +
+        lin(O.na_data ? 'Valor no primeiro dia, trazido para hoje' : 'Valor de saída no primeiro dia', O.na_data ? '—' : num(O.saida_dia0) ? fRs(O.saida_dia0) : (O.saida_dia0_texto ? esc(O.saida_dia0_texto) : 'não informou'), num(O.custo_entrada_proprio) ? fRs(O.custo_entrada_proprio) : '—') + '</div>';
+      if (num(O.saida_dia0) && num(O.custo_entrada_proprio)) { const df = O.saida_dia0 - (O.na_data ? O.na_data.valor : O.custo_entrada_proprio);
         q += `<p class="peq" style="margin:8px 0 0">${Math.round(df) === 0 ? 'O valor do banco é igual ao da conta própria' : 'O valor do banco é ' + fR(df) + (df < 0 ? ' pior' : ' melhor') + ' para você do que a conta própria'}${Math.abs(df) > Math.max(2000, 0.02 * O.valor) ? '. É uma diferença grande: vale perguntar ao assessor de onde ela vem.' : ', dentro do esperado.'}</p>`; }
     }
     if (num(O.remuneracao)) q += `<p class="peq" style="margin:8px 0 0">Remuneração do banco e do escritório informada: ${fR(O.remuneracao)}.</p>`;
@@ -900,7 +906,7 @@ function renderInflacao(){
 const PT_SIN = {1:['favor','▲ a favor'], 0:['neutro','● neutro'], '-1':['contra','▼ contra']};
 const fSP = (v, c=2) => num(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:c, maximumFractionDigits:c}) + ' p.' : '—';
 const fPct0 = v => num(v) ? Math.round(v * 100) + '%' : '—';
-const LEIT_ENT = {favor:['favor','Preço e momento a favor'], preco:['atencao','Preço bom, momento contra'], momento:['atencao','Momento bom, preço fraco'], contra:['contra','Preço e momento contra']};
+const LEIT_ENT = {sem_queda:['atencao','Falta a queda dos juros longos'], favor:['favor','Preço e momento a favor'], preco:['atencao','Preço bom, momento contra'], momento:['atencao','Momento bom, preço fraco'], contra:['contra','Preço e momento contra']};
 function renderEntrada(){
   const sec = $('tela-entrada');
   if (!R) { sec.innerHTML = vazioResumo(); return; }
@@ -1041,7 +1047,8 @@ function renderProposta(){
   h += `<div class="card"><div class="bloco-t">Onde a proposta fica nos sinais de entrada</div>
     ${lt ? `<p style="margin:0 0 8px"><span class="chip ${lt[0]}">${esc(lt[1])}</span></p>` : ''}
     <div class="tres3 g4">${(S.grupos || []).map(g => `<div>${esc(g.titulo)}<b>${g.pontos > 0 ? '+' : g.pontos < 0 ? '−' : ''}${Math.abs(g.pontos)} de ${g.maximo}</b></div>`).join('')}</div>
-    <dl class="cmp"><dt>Taxa oferecida × taxa justa para ${Number(P.pct_cdi).toLocaleString('pt-BR')}% do CDI</dt><dd>${fTaxa(P.taxa)} × ${num(H.taxa_justa) ? fTaxa(H.taxa_justa) : '—'}</dd>
+    <dl class="cmp">${Q.na_data ? `<dt>No dia da proposta: taxa oferecida × taxa justa</dt><dd>${fTaxa(P.taxa)} × ${fTaxa(Q.na_data.taxa_justa)}</dd><dt>No dia da proposta: valor no primeiro dia</dt><dd class="${cor(Q.na_data.valor)}">${fRs(Q.na_data.valor)}</dd>` : ''}
+      <dt>${Q.taxa_conta ? 'Hoje: taxa equivalente' : 'Taxa oferecida'} × taxa justa para ${Number(P.pct_cdi).toLocaleString('pt-BR')}% do CDI</dt><dd>${fTaxa(Q.taxa_conta || P.taxa)} × ${num(H.taxa_justa) ? fTaxa(H.taxa_justa) : '—'}</dd>
       ${num(H.taxa_di_prazo) ? `<dt>Juros do prazo na B3 (taxa justa para 100% do CDI)</dt><dd>${fTaxa(H.taxa_di_prazo)}</dd>` : ''}
       ${num(P.taxa_justa_banco) ? `<dt>“Taxa justa” informada pelo banco</dt><dd>${fTaxa(P.taxa_justa_banco)}</dd>` : ''}
       ${num(H.taxa_justa_implicita_banco) ? `<dt>Taxa justa implícita no valor que o banco informou</dt><dd>${fTaxa(H.taxa_justa_implicita_banco)}</dd>` : ''}
@@ -1119,6 +1126,95 @@ function renderProposta(){
   $('propCopiar').onclick = e => { if (!ok()) return $('propConf').scrollIntoView({behavior:'smooth', block:'center'}); copiarTexto($('propTxt'), e.currentTarget); };
   $('propAnotar').onclick = () => { PRE_DIARIO = {swap: 'novo', tipo: tp === 'cotacao' ? 'pergunta' : 'outro', texto: $('propTxt').value}; abrir('diario'); };
   atualizar();
+}
+
+// ---- plano de saída (painel/saida.py): custo de sair hoje, o que se ganha ou perde esperando, juros que cada meta exige
+const fPt = v => num(v) ? (v <= 0 ? 'já dá' : v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' p.') : '—';
+function msgSaida(tipo){
+  const l = ['s30a', 's35', 's30b'].map(swapPorId).filter(Boolean).map(s => '- ' + descSwap(s)).join('\n');
+  const a = nomeAssessor() + ', ' + saud() + '.\n\n';
+  if (tipo === 'parcial') return a + `Sobre os meus três swaps:\n${l}\n\nPor favor, me respondam por escrito:\n1. Posso encerrar só parte de um swap (por exemplo, metade)? Qual o valor mínimo?\n2. O preço por real encerrado é o mesmo da saída total?\n3. Quanto da garantia é liberado a cada encerramento?\n4. Até que horas o pedido é executado no mesmo dia?\n\nÉ só uma consulta: não executem nada.\n\nObrigado,\nAnderson`;
+  return a + `Peço o preço firme de saída, hoje, de cada um dos três swaps abaixo, em separado:\n${l}\n\nPor favor, me informem por escrito, para cada um: o valor em reais (e se é a favor ou contra mim), a hora da cotação, a taxa DI usada, a marcação a mercado na mesma hora e até quando o preço vale.\n\nÉ só um pedido de cotação: não executem nada, e não é pedido de novo swap.\n\nObrigado,\nAnderson`;
+}
+function renderSaida(){
+  const sec = $('tela-saida');
+  if (!R) { sec.innerHTML = vazioResumo(); return; }
+  const S = R.saida;
+  if (!S) { sec.innerHTML = '<div class="card"><h2>Plano de saída</h2><p class="mut">Estes dados entram na próxima atualização do PC (20h30).</p></div>'; return; }
+  const pc = v => Math.round(v * 100) + '%', M = S.metas, Y = S.ano, he = S.historia.mesmo_estado, ht = S.historia.todos, E = S.estado || {};
+  let h = `<div class="hero ${S.total < 0 ? 'prej' : 'luc'}"><span class="rot">SAIR DOS TRÊS HOJE</span><b class="valor">${fRs(S.total)}</b><div class="sub-p">Estimativa de ${fD(S.data)}. Cada ponto que os juros longos caírem melhora a carteira em cerca de <b>${fR(S.por_ponto)}</b>; cada ponto que subirem piora em valor parecido.</div></div>`;
+  h += `<div class="card"><div class="bloco-t">Onde você está no último ano</div><dl class="cmp">
+    <dt>Pior dia (${fD(Y.pior.data)})</dt><dd class="neg">${fRs(Y.pior.valor)}</dd>
+    <dt>Hoje</dt><dd class="${cor(S.total)}">${fRs(S.total)}</dd>
+    <dt>Melhor dia (${fD(Y.melhor.data)})</dt><dd class="${cor(Y.melhor.valor)}">${fRs(Y.melhor.valor)}</dd></dl>
+    <p class="peq" style="margin:8px 0 0">A carteira ficou a menos de R$ 25 mil do melhor dia em apenas ${Y.dias_perto_do_melhor} ${Y.dias_perto_do_melhor === 1 ? 'pregão' : 'pregões'} do ano. A janela é curta: ajuda ter a meta decidida antes e a cotação pedida no próprio dia.</p></div>`;
+  h += `<div class="card"><div class="bloco-t">Sair de cada um hoje</div><div class="tw"><table class="resp"><thead><tr><th>Swap</th><th>Sair hoje</th><th>Queda até zerar</th><th>Parte do risco</th><th>Chance de zerar em 12 meses</th></tr></thead><tbody>
+    ${S.linhas.map(x => `<tr><td><b>${esc(x.rotulo)}</b></td><td class="${cor(x.sair_hoje)}">${fRs(x.sair_hoje)}</td><td>${fPt(x.falta_pp)}</td><td>${pc(x.parte_risco)}</td><td>${faixaCurta(x.chance_12m)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="peq" style="margin:8px 0 0">Parte do risco: quanto cada swap pesa no sobe e desce da carteira. Chances: simulação própria, em faixa.</p></div>`;
+  h += `<div class="card"><div class="bloco-t">Se encerrar só um, o que sobra</div><div class="tw"><table class="resp"><thead><tr><th>Encerrar</th><th>Paga hoje</th><th>Fica em aberto</th><th>Risco por ponto que sobra</th></tr></thead><tbody>
+    ${S.linhas.map(x => `<tr><td><b>${esc(x.rotulo)}</b></td><td class="${cor(x.sair_hoje)}">${fRs(x.sair_hoje)}</td><td class="${cor(x.resta_valor)}">${fRs(x.resta_valor)}</td><td>${fR(x.resta_risco)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="peq" style="margin:8px 0 0">Encerrar transforma a perda estimada em perda definitiva, mas tira aquele risco. Hoje o risco total é de ${fR(S.por_ponto)} por ponto.</p></div>`;
+  h += `<div class="card"><div class="bloco-t">Que queda de juros cada meta exige</div><div class="tw"><table class="resp"><thead><tr><th>Perda total aceita</th><th>Se cair agora</th><th>Se levar 12 meses</th></tr></thead><tbody>
+    ${M.map(m => `<tr><td><b>${m.perda === 0 ? 'Nenhuma (zero)' : fR(Math.abs(m.perda))}</b></td><td>${fPt(m.cair_hoje)}</td><td>${fPt(m.cair_12m)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="peq" style="margin:8px 0 0">Esperar custa: com os juros parados, a exigência aumenta com o tempo. As metas de cada swap são mudadas em “Enviar”.</p><div class="acoes precisa-login"><button type="button" class="btn" data-ir="enviar">Mudar as metas</button></div></div>`;
+  h += `<div class="card"><div class="bloco-t">Esperar 12 meses</div><div class="tw"><table class="resp"><thead><tr><th>Juros em 12 meses</th>${S.linhas.map(x => `<th>${esc(x.rotulo)}</th>`).join('')}<th>Os três</th></tr></thead><tbody>
+    ${['-2', '-1', '0', '1', '2'].map(k => `<tr${k === '0' ? ' class="hoje"' : ''}><td><b>${k === '0' ? 'iguais' : (k < 0 ? 'caem ' : 'sobem ') + Math.abs(k) + (Math.abs(k) === 1 ? ' ponto' : ' pontos')}</b></td>${S.linhas.map(x => `<td class="${cor(x.doze[k])}">${fRs(x.doze[k])}</td>`).join('')}<td class="${cor(S.doze[k])}"><b>${fRs(S.doze[k])}</b></td></tr>`).join('')}</tbody></table></div>
+    ${he || ht ? `<p style="margin:10px 0 4px"><b>O que já aconteceu desde 2010</b></p><div class="tw"><table class="resp"><thead><tr><th>Meses comparados</th><th>Melhor que sair hoje</th><th>Zera</th><th>Típico</th><th>Pior</th></tr></thead><tbody>
+    ${[[he, `Parecidos com hoje (juros ${esc({alto:'altos', medio:'médios', baixo:'baixos'}[E.nivel] || '')}, ${esc({subindo:'subindo', lateral:'de lado', caindo:'caindo'}[E.rumo] || '')})`], [ht, 'Todos']].filter(x => x[0]).map(([c, n]) => `<tr><td><b>${n}</b><br><span class="peq">${c.casos} meses${c === he ? ', ' + c.episodios + ' episódios' : ''}</span></td><td>${pc(c.melhor_que_hoje)}</td><td>${pc(c.zera)}</td><td class="${cor(c.tipico)}">${fRs(c.tipico)}</td><td class="neg">${fRs(c.pior)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="peq" style="margin:8px 0 0">Aplica à carteira de hoje as variações de juros em 12 meses que já ocorreram. ${he && he.casos < 20 ? 'São poucos meses parecidos: serve de noção, não de probabilidade.' : 'Não é previsão.'}</p>` : ''}</div>`;
+  const C = S.cotacao;
+  h += `<div class="card" id="saida-pedir"><div class="bloco-t">Pedir o preço de saída</div>
+    ${C.data ? `<p style="margin:0 0 8px">O último valor do banco é de <b>${fD(C.data)}</b> (${C.idade} dias)${C.indicativa ? ' e era só indicativo, não um preço firme' : ''}.</p>` : ''}
+    <div class="presets" role="group" aria-label="Tipo de mensagem"><button type="button" data-ts="firme" class="on"><span>Preço firme dos três</span><small>não executa nada</small></button><button type="button" data-ts="parcial"><span>Sair em partes</span><small>só pergunta</small></button></div>
+    <textarea id="saiTxt" class="msgbox" readonly rows="11" style="width:100%;margin-top:10px"></textarea>
+    <div class="acoes"><a class="btn prim" id="saiMail" target="_blank" rel="noopener" href="#">Abrir e-mail</a><a class="btn" id="saiWa" target="_blank" rel="noopener" href="#">Abrir WhatsApp</a><button type="button" class="btn" id="saiCopiar">Copiar mensagem</button></div>
+    <p class="peq" style="margin:6px 0 0">Os botões só abrem o rascunho. Para dar a ordem de encerrar, use a tela do swap.</p>
+    <div class="acoes">${S.linhas.map(x => `<button type="button" class="btn" data-ir="${x.id}">Abrir ${esc(x.rotulo)}</button>`).join('')}<button type="button" class="btn" data-ir="carteira">Abrir carteira</button></div></div>
+    <p class="nota">Contas próprias com a curva do dia; o valor que vale é o preço firme do banco. Esta tela organiza os números e não é recomendação de investimento.</p>`;
+  sec.innerHTML = h; rotularTabelas(sec);
+  sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir));
+  const porMsg = t => { const m = msgSaida(t), k = linksContato(t === 'firme' ? 'Pedido de preço firme de saída dos três swaps — Anderson' : 'Swaps: encerramento em partes — Anderson', m);
+    $('saiTxt').value = m; $('saiMail').href = k.mail; $('saiWa').href = k.wa; sec.querySelectorAll('[data-ts]').forEach(b => b.classList.toggle('on', b.dataset.ts === t)); };
+  sec.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => porMsg(b.dataset.ts));
+  $('saiCopiar').onclick = e => copiarTexto($('saiTxt'), e.currentTarget);
+  porMsg('firme');
+}
+
+// ---- conferência do que o assessor mandou (painel/conferencia.py)
+function renderConferencia(){
+  const sec = $('tela-conferencia');
+  if (!R) { sec.innerHTML = vazioResumo(); return; }
+  const K = R.conferencia;
+  if (!K) { sec.innerHTML = '<div class="card"><h2>Conferência do assessor</h2><p class="mut">Nenhum material para conferir.</p></div>'; return; }
+  const c = K.cliente, s = K.slide, p1 = v => fTaxa(v);
+  let h = '';
+  if (c) {
+    h += `<div class="card"><div class="bloco-t">O caso da outra cliente</div>
+      <p style="margin:0">Entrou em ${fD(c.entrada)} a ${p1(c.taxa)} e recebeu <b>${fR2(c.recebido)}</b> em ${fD(c.saida)}. O assessor falou em “aprox. ${c.pct_informado}%”.</p>
+      <dl class="cmp"><dt>Juros do prazo na entrada → na saída</dt><dd>${fP2(c.juros_entrada)} → ${fP2(c.juros_saida)}</dd>
+      <dt>Valor no primeiro dia, por R$ 100 mil</dt><dd class="${cor(c.dia0_100mil)}">${fRs(c.dia0_100mil)}</dd>
+      <dt>Valor na saída, por R$ 100 mil</dt><dd class="${cor(c.saida_100mil)}">${fRs(c.saida_100mil)}</dd>
+      <dt>Valor aplicado, se foram ${c.pct_informado}%</dt><dd>${fR(c.valor_pelo_pct)}</dd>
+      <dt>Ganho que a curva daria nesse valor</dt><dd>${fR(c.curva_nesse_valor)}<br><span class="peq">${fR(c.curva_nesse_valor_liquido)} após IR de 22,5%</span></dd></dl>
+      <p style="margin:10px 0 0"><b>A conta não fecha.</b> Com ${c.pct_informado}%, ela teria recebido bem menos do que a curva indica. Ou as condições eram outras, ou o valor aplicado foi menor (${fR(c.valor_pela_curva)} a ${fR(c.valor_pela_curva_liquido)}), ou o banco descontou na saída. Só o assessor pode esclarecer.</p>
+      <p class="peq" style="margin:8px 0 0">Suposição: ${esc(c.suposto)}. Curva da B3, sem margem do banco.</p></div>`;
+    if (c.seus) h += `<div class="card"><div class="bloco-t">Os seus swaps no mesmo período</div><dl class="cmp"><dt>${fD(c.entrada)}</dt><dd class="neg">${fRs(c.seus.antes)}</dd><dt>${fD(c.saida)}</dt><dd class="${cor(c.seus.depois)}">${fRs(c.seus.depois)}</dd><dt>Melhora</dt><dd class="${cor(c.seus.melhora)}">${fRs(c.seus.melhora)}</dd></dl>
+      <p style="margin:10px 0 0">A mesma queda dos juros que deu lucro a ela já reduziu a sua perda, sem novo swap. Ela entrou com os juros perto do topo; quem entra agora parte de juros mais baixos.</p></div>`;
+  }
+  (K.parciais || []).forEach(q => { h += `<div class="card"><div class="bloco-t">Taxa avulsa: ${p1(q.taxa)} em ${fD(q.data)}</div>
+    <p style="margin:0">Veio sem valor, % do CDI, vencimento nem custo no primeiro dia. Sem o % do CDI, não dá para saber se é boa:</p>
+    <div class="tw"><table class="resp"><thead><tr><th>Se você pagar</th><th>Taxa justa no dia</th><th>Primeiro dia, por R$ 100 mil</th></tr></thead><tbody>${q.linhas.map(l => `<tr><td><b>${l.pct}% do CDI</b></td><td>${p1(l.justa)}</td><td class="${cor(l.dia0)}">${fRs(l.dia0)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="peq" style="margin:8px 0 0">Vencimento suposto: ${fD(q.vencimento_suposto)}, o das propostas anteriores. Valor positivo no primeiro dia é improvável, porque o banco embute a margem dele: sinal de que a taxa deve vir com % do CDI mais alto.</p></div>`; });
+  if (s) h += `<div class="card"><div class="bloco-t">O slide</div>
+    <ul class="lista-sinais" style="margin:0 0 8px"><li>É um material antigo: o DI mostrado é ${s.di_tela.toLocaleString('pt-BR')}%${c ? `; em ${fD(c.saida)} estava em ${fP2(c.juros_saida)}` : ''}.</li><li>O título usa ${p1(s.taxa_titulo)} e R$ 200 mil; a tabela usa ${p1(s.taxa_tabela)} e R$ 100 mil.</li><li>As perdas da tabela são bem menores que as da conta do app.</li></ul>
+    <div class="tw"><table class="resp"><thead><tr><th>Juros (DI 2036)</th><th>Slide</th><th>Conta do app</th></tr></thead><tbody>${s.linhas.map(l => `<tr><td><b>${l.di.toLocaleString('pt-BR', {minimumFractionDigits:1})}%</b></td><td class="${cor(l.banco)}">${fRs(l.banco)}</td><td class="${cor(l.app)}">${fRs(l.app)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="peq" style="margin:8px 0 0">Por R$ 100 mil, se os juros mudassem no primeiro dia, para ${p1(s.taxa_tabela)} × ${s.pct_cdi}% do CDI.</p></div>`;
+  const perg = `${nomeAssessor()}, ${saud()}.\n\nObrigado pelo exemplo. Para eu entender o caso, me informe por escrito, sem identificar a cliente:\n1. Valor aplicado, % do CDI e vencimento da operação.\n2. Valor de saída em reais no dia da contratação (${c ? fD(c.entrada) : ''}).\n3. Os ${c ? fR2(c.recebido) : ''} são antes ou depois do imposto?\n4. Marcação a mercado no dia da saída e o preço pago: houve diferença?\n\n${(K.parciais || []).map(q => `Sobre a taxa de ${p1(q.taxa)}: qual o % do CDI, o vencimento, o valor no primeiro dia em reais e a remuneração do banco e do escritório?\n\n`).join('')}E peço o preço firme de saída dos meus três swaps, em separado. Não executem nada.\n\nObrigado,\nAnderson`;
+  h += `<div class="card"><div class="bloco-t">Perguntar ao assessor</div><textarea id="confTxt" class="msgbox" readonly rows="14" style="width:100%"></textarea><div class="acoes"><a class="btn prim" id="confMail" target="_blank" rel="noopener" href="#">Abrir e-mail</a><a class="btn" id="confWa" target="_blank" rel="noopener" href="#">Abrir WhatsApp</a><button type="button" class="btn" id="confCopiar">Copiar mensagem</button></div><p class="peq" style="margin:6px 0 0">Os botões só abrem o rascunho.</p></div>`;
+  sec.innerHTML = h; rotularTabelas(sec);
+  const k = linksContato('Swaps: dúvidas sobre o exemplo e preço de saída — Anderson', perg);
+  $('confTxt').value = perg; $('confMail').href = k.mail; $('confWa').href = k.wa;
+  $('confCopiar').onclick = e => copiarTexto($('confTxt'), e.currentTarget);
 }
 
 // ---- contexto de mercado: pesquisa datada, gravada no PC (painel/contexto_mercado.json)

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#2a2e35">
 <title>Painel de Juros</title>
 <script>try{const t=localStorage.getItem('swapsTema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="app.css?v=20261209b">
+<link rel="stylesheet" href="app.css?v=20261222a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
@@ -50,9 +50,11 @@
     <section id="tela-s35" class="tela" aria-live="polite"></section>
     <section id="tela-s30b" class="tela" aria-live="polite"></section>
 
+    <section id="tela-saida" class="tela"></section>
     <section id="tela-carteira" class="tela"></section>
     <section id="tela-novo" class="tela"></section>
     <section id="tela-proposta" class="tela"></section>
+    <section id="tela-conferencia" class="tela"></section>
     <section id="tela-entrada" class="tela"></section>
     <section id="tela-bc" class="tela"></section>
     <section id="tela-inflacao" class="tela"></section>
@@ -138,6 +140,68 @@
 </div>
 
 <!--RESUMO_LOCAL-->
-<script src="app.js?v=20261209b"></script>
+<script src="app.js?v=20261222a"></script>
+<script>
+/* Olho nos campos de senha: mostra e esconde o que foi digitado, para conferir antes de entrar.
+   Vale para todo <input type="password"> da página, inclusive os que aparecem depois. Volta a esconder ao enviar.
+   Só usa o estilo pelo JavaScript (element.style), então funciona mesmo com política de segurança sem estilo embutido. */
+(function () {
+  'use strict';
+  var ABERTO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var FECHADO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+  function olho(i) {
+    if (i.getAttribute('data-olho')) return;
+    i.setAttribute('data-olho', '1');
+    var cs = getComputedStyle(i), largura = i.offsetWidth, pai = i.parentNode;
+    var w = document.createElement('span');
+    w.className = 'olho-senha';
+    w.style.position = 'relative';
+    // ocupava a linha toda: continua ocupando; senão, guarda a largura que tinha
+    var cheio = cs.display === 'block' || !pai.clientWidth || largura >= pai.clientWidth * 0.9;
+    w.style.display = cheio ? 'block' : 'inline-block';
+    if (cheio) w.style.width = '100%'; else if (largura) w.style.width = largura + 'px';
+    if (largura) { i.style.width = '100%'; i.style.boxSizing = 'border-box'; }
+    i.parentNode.insertBefore(w, i);
+    w.appendChild(i);
+    i.style.paddingRight = (parseFloat(cs.paddingRight) || 0) + 40 + 'px';
+    if (w.style.display === 'block' && cs.boxSizing !== 'border-box') { i.style.boxSizing = 'border-box'; }
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'olho-botao';
+    b.title = 'Mostrar senha';
+    b.setAttribute('aria-label', 'Mostrar senha');
+    b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = ABERTO;
+    var s = b.style;
+    s.position = 'absolute'; s.right = '4px'; s.top = '50%'; s.transform = 'translateY(-50%)';
+    s.width = '36px'; s.height = '36px'; s.minHeight = '0'; s.margin = '0'; s.padding = '0'; s.border = '0'; s.borderRadius = '6px';
+    s.background = 'transparent'; s.color = 'inherit'; s.opacity = '.7'; s.cursor = 'pointer'; s.boxShadow = 'none';
+    s.display = 'flex'; s.alignItems = 'center'; s.justifyContent = 'center';
+    w.appendChild(b);
+    function mostra(ver) {
+      i.type = ver ? 'text' : 'password';
+      b.setAttribute('aria-pressed', ver ? 'true' : 'false');
+      b.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+      b.title = ver ? 'Ocultar senha' : 'Mostrar senha';
+      b.innerHTML = ver ? FECHADO : ABERTO;
+    }
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); }); // não tira o foco do campo
+    b.addEventListener('click', function () { var p = i.selectionStart, q = i.selectionEnd; mostra(i.type === 'password'); i.focus(); try { i.setSelectionRange(p, q); } catch (e) { /* tipo sem seleção */ } });
+    // ao enviar, volta a esconder: o navegador não guarda a senha como texto comum
+    if (i.form) i.form.addEventListener('submit', function () { mostra(false); }, true);
+  }
+  function varre(raiz) {
+    if (raiz.matches && raiz.matches('input[type="password"]')) olho(raiz);
+    if (raiz.querySelectorAll) Array.prototype.forEach.call(raiz.querySelectorAll('input[type="password"]'), olho);
+  }
+  function liga() {
+    varre(document);
+    new MutationObserver(function (ms) { ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) varre(n); }); }); })
+      .observe(document.documentElement, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', liga); else liga();
+})();
+</script>
 </body>
 </html>
