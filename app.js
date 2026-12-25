@@ -11,6 +11,16 @@ const $ = id => document.getElementById(id);
 const msg = (t, tipo='') => { $('msg').textContent = t; $('msg').className = 'msg ' + tipo; };
 const cache = {};
 const AJUSTE_CSS = '<style id="ajusteCelular">\nhtml,body{overflow-x:hidden!important;max-width:100vw;touch-action:pan-y pinch-zoom}\nhtml{overscroll-behavior:none}\n.grid>*{min-width:0}\ninput[type=range]{max-width:100%;margin-left:0;margin-right:0}\n@media (max-width:640px){\n  .tw{overflow-x:visible!important}\n  table.cartao,table.cartao tbody,table.cartao tr,table.cartao td,table.cartao th{display:block;width:auto!important}\n  table.cartao tr.cab{display:none}\n  table.cartao tr{border:1px solid var(--line,#4a505a);border-radius:8px;margin:0 0 8px;padding:6px 10px}\n  table.cartao td{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border:0!important;padding:3px 0!important;text-align:right!important;white-space:normal!important;overflow-wrap:anywhere}\n  table.cartao td::before{content:attr(data-label);color:var(--fg2,#9aa0a8);text-align:left;font-weight:500;flex:0 0 46%}\n  table.cartao td[data-label=""]::before{display:none}\n  table.cartao td:first-child{font-weight:650;justify-content:flex-start;text-align:left!important;border-bottom:1px solid var(--line,#4a505a)!important;padding-bottom:5px!important;margin-bottom:3px}\n  table.cartao td:first-child::before{display:none}\n  canvas{max-width:100%!important}\n}\n</style>';
+// cores do Âmbar aplicadas por cima dos documentos técnicos (painel, cenários e panorama); painel/interface/docs_pc.py lê daqui
+const TEMA_DOC = `<style id="temaAmbar">
+:root,:root[data-theme="dark"]{color-scheme:dark;--bg:#111714;--surface:#18201c;--sf:#18201c;--line:#2c3630;--ln:#2c3630;--grid:#232c27;--fg:#f2ede3;--fg2:#b4bcb5;--fg3:#949d96;
+--s1:#d39b3c;--s2:#8fadeb;--s3:#6cc3ae;--az:#e0ad55;--am:#f2a65e;--vd:#86d6a4;--vm:#ff958c;--neg:#ff958c;--negbg:#3a2624;--pos:#86d6a4;--posbg:#1f3529;--warnbg:#33291c;--warn:#f2a65e;
+--c1:#6cc3ae;--c2:#d39b3c;--c3:#e397b0;--c4:#ff958c;--band:rgba(211,155,60,.20);--band2:rgba(211,155,60,.09)}
+:root[data-theme="light"]{color-scheme:light;--bg:#f5f0e6;--surface:#fffcf6;--sf:#fffcf6;--line:#e2dacb;--ln:#e2dacb;--grid:#ebe4d6;--fg:#17201b;--fg2:#4b544e;--fg3:#646d66;
+--s1:#9a6512;--s2:#3563b0;--s3:#1f7a68;--az:#8a5a10;--am:#a3520f;--vd:#1c7a44;--vm:#bf3026;--neg:#bf3026;--negbg:#f9e6e0;--pos:#1c7a44;--posbg:#e3f0e3;--warnbg:#faecd9;--warn:#a3520f;
+--c1:#1f7a68;--c2:#9a6512;--c3:#b03f68;--c4:#bf3026;--band:rgba(154,101,18,.18);--band2:rgba(154,101,18,.08)}
+body{font-family:"Inter",system-ui,"Segoe UI",sans-serif}h1,h2{font-family:"Fraunces",Georgia,"Times New Roman",serif;font-weight:600}
+</style>`;
 const AJUSTE_JS = "<script>\n(function(){\n  if (window.innerWidth > 640) return;\n  function cartoes(){\n    document.querySelectorAll('table').forEach(function(t){\n      var rows = Array.prototype.slice.call(t.rows); if (!rows.length) return;\n      var hr = rows.find(function(r){ return r.querySelector('th') && !r.querySelector('td'); });\n      if (!hr) return;\n      hr.classList.add('cab');\n      var heads = Array.prototype.map.call(hr.cells, function(c){ return c.textContent.trim(); });\n      rows.forEach(function(r){ if (r === hr) return;\n        Array.prototype.forEach.call(r.cells, function(c, i){\n          if (c.tagName === 'TD' && !c.hasAttribute('data-label')) c.setAttribute('data-label', heads[i] || ''); }); });\n      t.classList.add('cartao');\n    });\n  }\n  var pend = null;\n  new MutationObserver(function(){ clearTimeout(pend); pend = setTimeout(cartoes, 60); })\n    .observe(document.body, {childList:true, subtree:true});\n  window.addEventListener('load', cartoes); cartoes();\n})();\n<\/script>";
 
 // ====================================================================================================
@@ -28,6 +38,8 @@ const ICONES = {
   cenarios: '<path d="M3 17l5-6 4 3 4-7 5 5M3 21h18"/>',
   panorama: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>',
   dados:    '<path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  situacao: '<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/>',
+  aparelho: '<path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/>',
   mais:     '<path d="M4 7h16M4 12h16M4 17h16"/>',
   agenda:   '<path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-5"/>',
   mudou:    '<path d="M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5"/>',
@@ -37,16 +49,17 @@ const ICONES = {
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[k]}</svg>`;
 const TELAS = [
+  {id:'situacao', rot:'Situação',            grupo:'Visão geral',  icone:'situacao', barra:true, tipo:'situacao', dados:true},
   {id:'saida',    rot:'Plano de saída', curto:'Saída',      grupo:'Para decidir', icone:'saida',    barra:true, tipo:'saida', dados:true, destaque:true},
-  {id:'agenda',   rot:'Agenda de alertas',   grupo:'Para decidir', icone:'agenda',   tipo:'agenda', dados:true, destaque:true},
+  {id:'agenda',   rot:'Agenda de alertas', curto:'Agenda', grupo:'Para decidir', icone:'agenda', barra:true, tipo:'agenda', dados:true, destaque:true},
   {id:'proposta', rot:'Proposta do assessor',grupo:'Para decidir', icone:'proposta', tipo:'proposta', dados:true},
-  {id:'s30a',     rot:'2030 menor',          grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
-  {id:'s35',      rot:'2035',                grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
-  {id:'s30b',     rot:'2030 maior',          grupo:'Seus swaps',   icone:'swap',     barra:true, tipo:'swap', dados:true},
+  {id:'s30a',     rot:'2030 menor',          grupo:'Seus swaps',   icone:'swap',     tipo:'swap', dados:true},
+  {id:'s35',      rot:'2035',                grupo:'Seus swaps',   icone:'swap',     tipo:'swap', dados:true},
+  {id:'s30b',     rot:'2030 maior',          grupo:'Seus swaps',   icone:'swap',     tipo:'swap', dados:true},
   {id:'carteira', rot:'Carteira',            grupo:'Seus swaps',   icone:'carteira', tipo:'carteira', dados:true},
   {id:'evolucao', rot:'Evolução em %',       grupo:'Seus swaps',   icone:'cenarios', tipo:'evolucao', dados:true},
   {id:'novo',     rot:'Novo swap',           grupo:'Mercado e novo swap',icone:'novo',     tipo:'novo', dados:true, destaque:true},
-  {id:'mudou',    rot:'O que mudou',         grupo:'Mercado e novo swap',icone:'mudou',    tipo:'mudou', dados:true},
+  {id:'mudou',    rot:'O que mudou', curto:'Mudou', grupo:'Mercado e novo swap',icone:'mudou', barra:true, tipo:'mudou', dados:true},
   {id:'entrada',  rot:'Sinais de entrada',   grupo:'Mercado e novo swap',icone:'sinais',   tipo:'entrada', dados:true},
   {id:'bc',       rot:'Copom e Fed',         grupo:'Mercado e novo swap',icone:'bc',       tipo:'bc', dados:true},
   {id:'inflacao', rot:'Inflação e juros',    grupo:'Mercado e novo swap',icone:'cenarios', tipo:'inflacao', dados:true},
@@ -58,10 +71,12 @@ const TELAS = [
   {id:'cenarios', rot:'Cenários',            grupo:'Técnico',      icone:'cenarios', tipo:'doc', login:true},
   {id:'panorama', rot:'Panorama',            grupo:'Técnico',      icone:'panorama', tipo:'doc', login:true},
   {id:'dados',    rot:'Dados',               grupo:'Técnico',      icone:'dados',    tipo:'dados', login:true},
+  {id:'aparelho', rot:'Neste aparelho',      grupo:'Aplicativo',   icone:'aparelho', tipo:'aparelho'},
 ];
-const TELA_INICIAL = 'saida';
-const CHAVE_ABA = 'abaSwapsV3';
+const TELA_INICIAL = 'situacao';      // o app sempre abre na situação dos swaps
+const CHAVE_ABA = 'abaSwapsV4';       // só para voltar à mesma tela ao recarregar (sessionStorage)
 let ATUAL = null;
+const MINHA_VERSAO = ((document.querySelector('script[src*="app.js?v="]') || {getAttribute: () => ''}).getAttribute('src').split('v=')[1]) || '';
 
 function montarNav(){
   const grupos = [];
@@ -92,13 +107,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') fechaPaineis
 function aplicarTema(t){
   document.documentElement.dataset.theme = t;
   $('tema').textContent = t === 'dark' ? 'Tema claro' : 'Tema escuro';
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#2a2e35' : '#f6f5f2';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#18201c' : '#fffcf6';
 }
 $('tema').onclick = () => {
   const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   try { localStorage.setItem('swapsTema', t); } catch(e) {}
   aplicarTema(t);
   if (ATUAL) redesenharGraficos();
+  if (ATUAL && telaAtual().tipo === 'doc') abrir(ATUAL);
 };
 
 // ====================================================================================================
@@ -139,15 +155,23 @@ const fMin = v => v === 0 ? 'R$ 0,00 (sem perda)' : (v < 0 ? `−${fR2(v)} (perd
 // ====================================================================================================
 // 3. LOGIN (como antes)
 // ====================================================================================================
+const espera = (ms, v) => new Promise(ok => setTimeout(() => ok(v), ms));
+const semRede = e => !navigator.onLine || /fetch|network|load failed|timeout|conex/i.test(String((e && (e.name + ' ' + e.message)) || ''));
+const txtErro = e => semRede(e) ? 'sem conexão com a internet' : ((e && e.message) || 'erro desconhecido');
+function mostrarLogin(texto){ $('login').classList.remove('hidden'); $('app').classList.add('hidden'); if (texto) msg(texto, 'err'); }
 async function iniciar(){
-  if (!sb) { $('login').classList.remove('hidden'); msg('Não foi possível carregar o serviço de login. Verifique a internet e recarregue.', 'err'); return; }
-  const { data:{ session } } = await sb.auth.getSession();
-  if (session) mostrarApp(); else { $('login').classList.remove('hidden'); $('app').classList.add('hidden'); }
+  if (!sb) return mostrarLogin('Não foi possível carregar o serviço de login. Verifique a internet e recarregue.');
+  const DEMOROU = {demorou: true};
+  const r = await Promise.race([sb.auth.getSession().catch(error => ({error})), espera(navigator.onLine ? 8000 : 3000, DEMOROU)]);
+  if (r.data && r.data.session) return mostrarApp();
+  if (r === DEMOROU || semRede(r.error)) return guardado() ? mostrarApp() : mostrarLogin('Sem conexão com a internet. O app precisa dela para entrar.');
+  apagarGuardado();              // sessão encerrada: a cópia do aparelho não sobrevive a ela
+  mostrarLogin();
 }
 $('entrar').onclick = async () => {
   msg('Entrando…');
   const { error } = await sb.auth.signInWithPassword({ email:$('email').value.trim(), password:$('senha').value });
-  if (error) return msg(error.message.includes('Email not confirmed') ? 'Confirme o e-mail pelo link que o Supabase enviou.' : 'E-mail ou senha inválidos.', 'err');
+  if (error) return msg(semRede(error) ? 'Sem conexão com a internet.' : error.message.includes('Email not confirmed') ? 'Confirme o e-mail pelo link que o Supabase enviou.' : 'E-mail ou senha inválidos.', 'err');
   mostrarApp();
 };
 $('criar').onclick = async () => {
@@ -155,14 +179,18 @@ $('criar').onclick = async () => {
   msg('Criando acesso…');
   const { error } = await sb.auth.signUp({ email:$('email').value.trim(), password:$('senha').value,
     options:{ emailRedirectTo: location.origin + location.pathname } });
-  if (error) return msg('Não foi possível criar: ' + error.message, 'err');
+  if (error) return msg('Não foi possível criar: ' + txtErro(error), 'err');
   msg('Pronto. Abra o e-mail de confirmação do Supabase, clique no link e depois entre aqui.', 'ok');
 };
-$('sair').onclick = async () => { if (sb) await sb.auth.signOut(); location.reload(); };
+$('sair').onclick = async () => {
+  limparAparelho();              // primeiro o aparelho: vale mesmo sem conexão
+  if (sb) await Promise.race([sb.auth.signOut().catch(() => {}), espera(4000)]);
+  limparAparelho(true); location.reload();
+};
 // atalho na tela inicial: https://asalesr.github.io/painel-swaps/#encerrar
 
 function telaSalva(){
-  let v = TELA_INICIAL; try { v = localStorage.getItem(CHAVE_ABA) || TELA_INICIAL; } catch(e) {}
+  let v = TELA_INICIAL; try { v = sessionStorage.getItem(CHAVE_ABA) || TELA_INICIAL; } catch(e) {}
   return TELAS.some(t => t.id === v) ? v : TELA_INICIAL;
 }
 function mostrarApp(){
@@ -207,14 +235,52 @@ function prepararResumo(raw){
 }
 async function carregarResumo(){
   if (LOCAL) return;
-  RESUMO_ESTADO = 'carregando';
+  if (!R) RESUMO_ESTADO = 'carregando';
+  let r;
   try {
-    const { data, error } = await sb.from('documentos').select('html, atualizado_em').eq('slug', 'resumo').maybeSingle();
-    if (error) { RESUMO_ESTADO = 'erro'; RESUMO_ERRO = error.message; return; }
-    if (!data || !data.html) { RESUMO_ESTADO = 'ausente'; return; }
-    R = prepararResumo(data.html); RESUMO_ESTADO = 'ok';
-  } catch (e) { RESUMO_ESTADO = 'erro'; RESUMO_ERRO = 'O resumo enviado pelo PC está ilegível (' + (e.message || e) + ').'; }
+    r = await Promise.race([sb.from('documentos').select('html, atualizado_em').eq('slug', 'resumo').maybeSingle(), espera(12000, {error: {message: 'timeout'}})]);
+    if (!r.error) {
+      if (!r.data || !r.data.html) { RESUMO_ESTADO = 'ausente'; return; }
+      R = prepararResumo(r.data.html); RESUMO_ESTADO = 'ok'; DO_APARELHO = null; BRUTO = r.data.html;
+      if (guardarLigado()) guardarNoAparelho();
+      return;
+    }
+  } catch (e) { r = {error: e}; if (!semRede(e)) { RESUMO_ESTADO = 'erro'; RESUMO_ERRO = 'O resumo enviado pelo PC está ilegível (' + (e.message || e) + ').'; return; } }
+  if (!semRede(r.error)) { RESUMO_ESTADO = 'erro'; RESUMO_ERRO = r.error.message; return; }
+  const g = guardado();
+  if (g && !R) { try { R = prepararResumo(g.html); DO_APARELHO = g.em; BRUTO = g.html; } catch (e) { apagarGuardado(); } }
+  RESUMO_ESTADO = R ? 'ok' : 'semrede';
 }
+
+// ---------- cópia no aparelho: desligada de início; só o resumo; "Sair" e "Apagar deste aparelho" limpam
+const CH_LIGA = 'swapsGuardar', CH_COPIA = 'swapsGuardado';
+let DO_APARELHO = null, BRUTO = null;    // DO_APARELHO: quando a cópia mostrada foi guardada (null = veio da internet)
+function guardarLigado(){ try { return localStorage.getItem(CH_LIGA) === '1'; } catch (e) { return false; } }
+function guardado(){
+  if (!guardarLigado()) return null;
+  try { const g = JSON.parse(localStorage.getItem(CH_COPIA) || 'null'); return g && g.html && g.em ? g : null; } catch (e) { return null; }
+}
+function guardarNoAparelho(){
+  if (!BRUTO) return false;
+  try { localStorage.setItem(CH_COPIA, JSON.stringify({em: new Date().toISOString(), html: typeof BRUTO === 'string' ? BRUTO : JSON.stringify(BRUTO)})); return true; }
+  catch (e) { return false; }
+}
+function apagarGuardado(){ try { localStorage.removeItem(CH_COPIA); } catch (e) {} }
+function limparAparelho(comSessao){
+  try {
+    [CH_COPIA, CH_LIGA, CHAVE_OFERTA].forEach(k => localStorage.removeItem(k));
+    if (comSessao) Object.keys(localStorage).filter(k => /^sb-.+-auth-token/.test(k)).forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+}
+// de onde vem o número mostrado: preço informado pelo banco no próprio dia, ou estimativa pela curva
+const ultimoBanco = () => (R && R.swaps || []).flatMap(s => (s.reais || []).map(p => p[0]).concat(s.saida ? [s.saida.data] : [])).sort().pop() || null;
+function origem(reais){
+  const p = (reais || []).find(x => x[0] === R.data_curva);
+  return p ? {cls: 'o-banco', rot: 'Banco', txt: `preço informado em ${fD(p[0])}${p[3] ? ' (aproximado)' : ''}`} : {cls: 'o-est', rot: 'Estimativa', txt: `curva ${R.fonte_curva || ''} de ${fD(R.data_curva)}`};
+}
+const tagOrigem = reais => { const o = origem(reais); return `<span class="orig ${o.cls}"><b>${o.rot}</b> ${esc(o.txt)}</span>`; };
+const TIPO_REAL = {saida: 'preço de saída', marcacao: 'marcação'};
+const tagBanco = reais => { const p = (reais || []).slice(-1)[0]; return p ? `<span class="orig o-banco"><b>Banco</b> ${TIPO_REAL[p[2]] || 'preço'} de ${fD(p[0])}: ${fRs(p[1]).replace(' ', '\u00a0')}${p[3] ? ' (aprox.)' : ''}</span>` : '<span class="orig o-nada">Sem preço do banco registrado</span>'; };
 const swapPorId = id => R && (R.swaps || []).find(s => s.id === id);
 const SEM = {
   aguardar:  {t:'AINDA NÃO DÁ PARA SAIR SEM PERDA', c:'Ainda não dá'},
@@ -230,7 +296,8 @@ function motivoEf(s){
   return s.motivo || '';
 }
 function vazioResumo(){
-  if (RESUMO_ESTADO === 'carregando') return '<div class="card"><p>Carregando o resumo…</p></div>';
+  if (RESUMO_ESTADO === 'carregando') return '<div class="esq" role="status" aria-label="Carregando"><i></i><i></i><i></i></div>';
+  if (RESUMO_ESTADO === 'semrede') return '<div class="card vazio"><h2>Sem conexão com a internet</h2><p class="mut">Os números não estão guardados neste aparelho. Quando a conexão voltar, eles aparecem sozinhos. Para consultar sem internet da próxima vez, ligue a opção em “Neste aparelho”.</p><button type="button" class="btn" onclick="recarregarDados()">Tentar de novo</button></div>';
   if (RESUMO_ESTADO === 'ausente') return '<div class="card"><h2>Resumo ainda não enviado pelo PC</h2><p class="mut">Assim que o PC enviar, as telas dos swaps aparecem aqui. As telas técnicas (menu “Mais”) continuam funcionando.</p></div>';
   if (RESUMO_ESTADO === 'erro') return `<div class="card"><h2>Não foi possível ler o resumo</h2><p class="mut">${esc(RESUMO_ERRO)}</p></div>`;
   return '<div class="card"><p>Sem dados.</p></div>';
@@ -238,7 +305,10 @@ function vazioResumo(){
 function renderFaixa(t){
   const el = $('faixa');
   if (!t.dados || !R) { el.innerHTML = ''; return; }   // só nas telas de dados (swaps, carteira, novo swap)
-  let h = `<div class="dados-de">Dados de <b>${fD(R.data_curva)}</b>${R.gerado_em ? ' · atualizado em ' + esc(R.gerado_em) : ''}</div>`;
+  const ub = ultimoBanco(), N = R.novo_swap || {};
+  const it = (rot, v, cls) => `<span class="${cls || ''}"><small>${rot}</small><b>${v}</b></span>`;
+  let h = `<div class="dados-de">${it('Dados de', fD(R.data_curva))}${it('Curva de juros', esc(R.fonte_curva || '—') + ' (estimativa)', 'o-est')}${ub ? it('Último preço do banco', fD(ub), 'o-banco') : ''}${N.data_taxa && /B3/.test(N.taxa_justa_fonte || '') ? it('Curva da B3', fD(N.data_taxa), 'o-b3') : ''}${R.gerado_em ? it('Calculado em', esc(R.gerado_em), 'o-calc') : ''}</div>`;
+  if (DO_APARELHO) h += `<div class="aviso" role="status"><b>Sem conexão.</b> Estes números são a cópia guardada neste aparelho em ${fdt(DO_APARELHO)}, com dados de ${fD(R.data_curva)}. Registrar e enviar ficam para quando a internet voltar.</div>`;
   if (VELHO) h += `<div class="aviso forte" role="alert">DADOS DESATUALIZADOS: os números abaixo são de ${fD(R.data_curva)}, e já deveria haver dados de ${fD(VELHO)}. A atualização do PC não rodou ou alguma fonte falhou. Até lá, nenhum sinal é confiável: confira com o banco antes de decidir.</div>`;
   (R.avisos || []).forEach(a => { h += `<div class="aviso" role="status">${esc(a)}</div>`; });
   el.innerHTML = h;
@@ -250,14 +320,16 @@ function renderFaixa(t){
 async function abrir(v, urg){
   const t = TELAS.find(x => x.id === v) || TELAS[0];
   ATUAL = t.id;
-  try { localStorage.setItem(CHAVE_ABA, t.id); } catch(e) {}
+  try { sessionStorage.setItem(CHAVE_ABA, t.id); } catch(e) {}
   fechaPaineis(); window.scrollTo(0, 0);
   document.querySelectorAll('.tela').forEach(x => x.classList.remove('on'));
   $('tela-' + (t.tipo === 'doc' ? 'doc' : t.id)).classList.add('on');
   $('titulo').textContent = t.rot; document.title = t.rot + ' · Painel de Juros';
   $('info').textContent = '';
   marcarNav(); renderFaixa(t);
-  if (t.tipo === 'swap') renderSwap(t.id);
+  if (t.tipo === 'situacao') renderSituacao();
+  else if (t.tipo === 'aparelho') renderAparelho();
+  else if (t.tipo === 'swap') renderSwap(t.id);
   else if (t.tipo === 'carteira') renderCarteira();
   else if (t.tipo === 'saida') renderSaida();
   else if (t.tipo === 'evolucao') renderEvolucao();
@@ -275,26 +347,32 @@ async function abrir(v, urg){
   else if (t.tipo === 'enviar') { if (!LOCAL) return mostrarEnviar(); }
   else if (t.tipo === 'diario') { if (!LOCAL) return mostrarDiario(); }
 }
+function comTema(h){
+  const t = document.documentElement.dataset.theme || 'dark';
+  return h.replace(/<html([^>]*)>/i, (_, a) => `<html${a.replace(/\sdata-theme=("[^"]*"|'[^']*')/i, '')} data-theme="${t}">`);
+}
 async function carregarDoc(v, urg){
   $('info').textContent = 'Carregando…';
   if (!cache[v]) {
     const { data, error } = await sb.from('documentos').select('titulo, html, atualizado_em').eq('slug', v).maybeSingle();
     if (ATUAL !== v) return;
-    if (error) { $('info').textContent = 'Erro ao carregar: ' + error.message; return; }
+    if (error) { $('info').textContent = 'Não foi possível carregar: ' + txtErro(error); return; }
     if (!data) { $('info').textContent = 'Sem acesso a este conteúdo (ou ainda não enviado pelo PC).'; $('quadro').srcdoc = ''; return; }
     cache[v] = data;
   }
   if (ATUAL !== v) return;
   $('info').textContent = `${cache[v].titulo} · enviado do PC em ${fdt(cache[v].atualizado_em)}`;
   const IR_URG = urg ? "<script>addEventListener('load',function(){setTimeout(function(){var e=document.getElementById('urg');if(e)e.scrollIntoView();},250);});<\/script>" : '';
-  $('quadro').srcdoc = cache[v].html.replace('</head>', AJUSTE_CSS + '</head>').replace('</body>', AJUSTE_JS + IR_URG + '</body>');
+  $('quadro').srcdoc = comTema(cache[v].html).replace('</head>', () => AJUSTE_CSS + TEMA_DOC + '</head>').replace('</body>', AJUSTE_JS + IR_URG + '</body>');
 }
 function renderDocLocal(v){
   const t = TELAS.find(x => x.id === v);
   const L = (typeof window.LINKS_LOCAIS === 'object' && window.LINKS_LOCAIS) ? window.LINKS_LOCAIS : {};
   const url = typeof L[v] === 'string' && !/^\s*javascript:/i.test(L[v]) ? L[v] : '';
+  document.querySelector('.doc-wrap').classList.toggle('hidden', !url);
+  if (url) $('quadro').src = url + '#tema=' + (document.documentElement.dataset.theme || 'dark');
   $('doc-local').innerHTML = url
-    ? `<div class="card"><h2>${esc(t.rot)}</h2><p class="mut">Este documento é um arquivo do PC. Ele abre numa aba nova.</p><div class="links-doc"><a class="btn prim" target="_blank" rel="noopener" href="${esc(url)}">Abrir ${esc(t.rot)}</a></div></div>`
+    ? `<p class="nota" style="margin:8px 0 0">Arquivo deste computador. <a target="_blank" rel="noopener" href="${esc(url)}#tema=${document.documentElement.dataset.theme || 'dark'}">Abrir ${esc(t.rot)} em outra janela</a></p>`
     : '<div class="card"><p>Disponível no app do celular (precisa de login).</p></div>';
 }
 
@@ -311,7 +389,7 @@ function blocoSemaforo(s){
     frase = `<div class="frase">${ref}${st === 'velho' ? ' naquele dia' : ''}, ${q}${num(s.erro_reais) ? `, com margem de erro de ± <span data-k="erro_reais">${fR(s.erro_reais)}</span>` : ''}.</div>`;
   }
   const ir = (st === 'sair' || st === 'cotar') ? '<button type="button" class="btn prim" data-ir-pedir>Pedir ao assessor ↓</button>' : '';
-  return `<div class="sem ${st}" data-status="${st}"><div class="rot">${SEM[st].t}</div>${mot ? `<div class="mot">${esc(mot)}</div>` : ''}${frase}<div class="est">${SD
+  return `<div class="sem ${st}" data-status="${st}"><div class="rot">${SEM[st].t}</div>${num(V) ? `<div class="v-saida ${cor(V)}">${fRs(V)}</div><div class="origs">${tagOrigem(s.reais)}${tagBanco(s.reais)}</div>` : ''}${mot ? `<div class="mot">${esc(mot)}</div>` : ''}${frase}<div class="est">${SD
       ? (Math.round(SD.desconto) < 0 ? `Já inclui ${fR(SD.desconto)} a mais de perda na cotação do banco de ${fD(SD.data)}${SD.base === 'estimativa' ? ' (comparado com a estimativa do app, porque o banco não informou a marcação do mesmo dia)' : ''}.`
                                        : `O app parte do valor para encerrar que o banco informou em ${fD(SD.data)} e não desconta nada.`) + ' Continua sendo uma estimativa: a cotação é indicativa e muda ao longo do dia.'
       : (s.saida && !s.saida.vale ? `A última cotação de saída é de ${fD(s.saida.data)} e já está antiga; peça uma nova. ` : 'Ainda sem cotação de saída do banco: este é o valor de mercado estimado, e o preço real para sair costuma ser um pouco pior. ') + 'O valor que vale é a cotação que o banco informar.'}</div>${ir}</div>`;
@@ -380,7 +458,7 @@ function legReais(s){
   return `<div class="leg"><span>◆ Preço informado pelo banco ou pela assessoria (${r.length}). A linha passa por eles; entre um e outro, é estimativa.</span></div>${tem('2026-10-26') ? '<p class="peq" style="margin:8px 0 0">Os dois saltos de outubro são do mercado: os juros caíram depois do 1º turno (05/10) e dispararam depois do 2º (26/10).</p>' : ''}`;
 }
 function blocoGrafico(s){
-  return `<div class="card"><div class="bloco-t">Valor estimado de saída nos últimos 12 meses</div><div class="graf" data-g="${s.id}"></div><div class="leg"><span>Linha azul: valor estimado</span><span>Tracejada: sua meta, ${esc(fMeta(s.meta))}</span></div>${legReais(s)}</div>`;
+  return `<div class="card"><div class="bloco-t">Valor estimado de saída nos últimos 12 meses</div><div class="graf" data-g="${s.id}"></div><div class="leg"><span>Linha cheia: valor estimado</span><span>Tracejada: sua meta, ${esc(fMeta(s.meta))}</span></div>${legReais(s)}</div>`;
 }
 function blocoContrato(s){
   const c = s.contrato || {};
@@ -490,7 +568,7 @@ function ligarPedido(sec, s){
       btn.disabled = true; cm('Registrando…');
       const ins = await sb.from('posicao_informada').insert({data_ref: inD.value, tipo: 'saida', [s.id]: v, observacao: 'cotação de saída registrada na aba do swap'});
       btn.disabled = false;
-      if (ins.error) return cm('Não foi possível registrar: ' + ins.error.message, 'err');
+      if (ins.error) return cm('Não foi possível registrar: ' + txtErro(ins.error), 'err');
       await sb.from('contatos_assessor').insert({data_contato: inD.value, swap: s.id, tipo: 'resposta_banco', canal: 'email',
         texto: 'Cotação firme de saída informada pelo banco: ' + fRs(v) + '.', cotacao_informada: v});     // também fica no diário
       cm('Registrada. O PC confere e passa a usar na próxima atualização (20h30). Também ficou anotada no diário.', 'ok'); inV.value = ''; pv.textContent = '';
@@ -525,7 +603,7 @@ const fCurto = v => { if (Math.round(v) === 0) return 'R$ 0'; const a = Math.abs
 function desenharGrafico(el){
   const g = el._g; if (!g || !g.serie || g.serie.length < 2) return;
   const W = Math.floor(el.clientWidth); if (W < 60) return;
-  const n = g.serie.length, H = W < 520 ? 210 : 250, pl = 62, pr = 12, pt = 10, pb = 26;
+  const n = g.serie.length, H = W < 520 ? 210 : 250, pl = 72, pr = 12, pt = 12, pb = 28;
   const vals = g.serie.map(p => p[1]); let lo = Math.min(...vals), hi = Math.max(...vals);
   if (num(g.meta)) { lo = Math.min(lo, g.meta); hi = Math.max(hi, g.meta); }
   if (hi === lo) { hi += 1; lo -= 1; }
@@ -537,11 +615,12 @@ function desenharGrafico(el){
   const xs = [0, Math.round((n - 1) / 2), n - 1];
   const ult = g.serie[n - 1];
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Valor estimado de saída nos últimos 12 meses. Hoje: ${fRs(ult[1])}.">
-    ${ticks.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--grid)" stroke-width="1"/><text x="${pl - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--fg2)">${fCurto(v)}</text>`).join('')}
-    ${xs.map((i, k) => `<text x="${X(i).toFixed(1)}" y="${H - 7}" text-anchor="${k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}" font-size="11" fill="var(--fg2)">${fMA(g.serie[i][0])}</text>`).join('')}
-    ${num(g.meta) ? `<line x1="${pl}" x2="${W - pr}" y1="${Y(g.meta).toFixed(1)}" y2="${Y(g.meta).toFixed(1)}" stroke="var(--vd)" stroke-width="2" stroke-dasharray="6 4"/><text x="${W - pr}" y="${(Y(g.meta) - 5).toFixed(1)}" text-anchor="end" font-size="11" font-weight="700" fill="var(--vd)">meta</text>` : ''}
-    <path d="${linha}" fill="none" stroke="var(--s1)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${X(n - 1).toFixed(1)}" cy="${Y(ult[1]).toFixed(1)}" r="4" fill="var(--s1)"/>
+    ${ticks.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--grid)" stroke-width="1"/><text x="${pl - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--fg2)">${fCurto(v)}</text>`).join('')}
+    ${xs.map((i, k) => `<text x="${X(i).toFixed(1)}" y="${H - 7}" text-anchor="${k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}" font-size="12" fill="var(--fg2)">${fMA(g.serie[i][0])}</text>`).join('')}
+    ${num(g.meta) ? `<line x1="${pl}" x2="${W - pr}" y1="${Y(g.meta).toFixed(1)}" y2="${Y(g.meta).toFixed(1)}" stroke="var(--fg2)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - pr}" y="${(Y(g.meta) - 5).toFixed(1)}" text-anchor="end" font-size="12" font-weight="600" fill="var(--fg2)">meta: ${fCurto(g.meta)}</text>` : ''}
+    <path d="${linha}L${X(n - 1).toFixed(1)} ${H - pb}L${pl} ${H - pb}Z" fill="var(--s1)" opacity=".09"/>
+    <path d="${linha}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${X(n - 1).toFixed(1)}" cy="${Y(ult[1]).toFixed(1)}" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
     ${(g.reais || []).map(p => { let i = -1; g.serie.forEach((q, j) => { if (q[0] <= p[0]) i = j; }); if (i < 0) return ''; const x = X(i), y = Y(g.serie[i][0] === p[0] ? g.serie[i][1] : p[1]); return `<path class="real" d="M${x.toFixed(1)} ${(y - 6).toFixed(1)}l6 6l-6 6l-6 -6z" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"/>`; }).join('')}
     <g class="cruz" style="display:none"><line y1="${pt}" y2="${H - pb}" stroke="var(--fg3)" stroke-width="1"/><circle r="4.5" fill="var(--bg)" stroke="var(--s1)" stroke-width="2"/></g>
     <rect x="${pl}" y="${pt}" width="${W - pl - pr}" height="${H - pt - pb}" fill="transparent"/></svg><div class="gtip">Hoje (${fD(ult[0])}): <b>${fRs(ult[1])}</b>. Toque no gráfico para ver outra data.</div>`;
@@ -563,6 +642,83 @@ let _rz = null;
 window.addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(redesenharGraficos, 120); });
 
 // ====================================================================================================
+// 7b. SITUAÇÃO (tela inicial) e NESTE APARELHO
+// ====================================================================================================
+function miniGrafico(serie, meta){
+  if (!serie || serie.length < 2) return '';
+  const W = 240, H = 44, vs = serie.map(p => p[1]).concat(num(meta) ? [meta] : []), lo = Math.min(...vs), hi = Math.max(...vs), a = hi - lo || 1;
+  const X = i => 3 + (W - 8) * i / (serie.length - 1), Y = v => 5 + (H - 10) * (hi - v) / a, u = serie.length - 1;
+  return `<svg class="mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${num(meta) ? `<line x1="0" x2="${W}" y1="${Y(meta).toFixed(1)}" y2="${Y(meta).toFixed(1)}" stroke="var(--fg3)" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>` : ''}<path d="${serie.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="M${X(u).toFixed(1)} ${Y(serie[u][1]).toFixed(1)}h.01" stroke="var(--s1)" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function renderSituacao(){
+  const sec = $('tela-situacao');
+  if (!R) { sec.innerHTML = vazioResumo(); return; }
+  const C = R.carteira || {}, ordem = ['s30a', 's35', 's30b'].map(swapPorId).filter(Boolean);
+  const prontos = ordem.filter(s => ['cotar', 'sair'].includes(statusEf(s))).length, bloq = ordem.some(s => ['velho', 'bloqueado'].includes(statusEf(s)));
+  const metas = ordem.map(s => s.meta), metaTot = metas.every(num) ? metas.reduce((a, b) => a + b, 0) : null;
+  const vr = v => !num(v) ? '—' : Math.round(v) === 0 ? 'igual' : `<b class="${cor(v)}">${fRs(v)}</b>`;
+  let h = `<div class="sit-hero"><div class="sit-num"><div class="kicker">Carteira: sair dos três hoje</div>
+      <div class="sit-valor ${cor(C.valor_hoje)}" data-k="sit_carteira">${fRs(C.valor_hoje)}</div>
+      <div class="origs">${tagOrigem(C.reais)}${tagBanco(C.reais)}</div>
+      <p class="mut">${num(C.erro_reais) ? `Margem de erro de ± ${fR(C.erro_reais)}. ` : ''}O valor que vale é a cotação que o banco informar.</p></div>
+    <dl class="sit-lado"><div><dt>Na meta</dt><dd>${bloq ? 'sem sinal' : `${prontos} de ${ordem.length}`}</dd></div>
+      ${num(C.custo_mes) ? `<div><dt>Cada mês parado</dt><dd class="${cor(C.custo_mes)}">${fRs(C.custo_mes)}</dd></div>` : ''}
+      <div><dt>Decisões na agenda</dt><dd data-pend>—</dd></div></dl>
+    <div class="acoes"><button type="button" class="btn prim" data-ir="saida">Plano de saída</button><button type="button" class="btn" data-ir="carteira">Abrir carteira</button></div></div>`;
+  h += '<div class="sit-swaps">' + ordem.map(s => {
+    const st = statusEf(s), v = s.variacao || {}, f = s.falta_reais;
+    return `<button type="button" class="sit-swap ${st}" data-ir="${s.id}"><span class="sit-cab"><span class="sit-nome">${esc(s.rotulo)}</span><span class="chip ${st}">${SEM[st].c}</span></span>
+      <span class="sit-v ${cor(s.valor_hoje)}" data-k="sit_${s.id}">${fRs(s.valor_hoje)}</span>
+      <span class="origs">${tagOrigem(s.reais)}${tagBanco(s.reais)}</span>
+      ${miniGrafico(s.serie, s.meta)}
+      <span class="sit-dl"><span>Sua meta</span><span>${esc(fMeta(s.meta))}</span><span>Falta</span><span>${!num(f) ? '—' : Math.round(f) > 0 ? fR(f) : 'nada, já na meta'}</span>
+        <span>Em 1 semana</span><span>${vr(v.semana_reais)}</span><span>Em 1 mês</span><span>${vr(v.mes_reais)}</span></span></button>`;
+  }).join('') + '</div>';
+  if (C.serie && C.serie.length > 1) h += `<div class="card"><h2>A carteira nos últimos 12 meses</h2><div class="graf" data-g="situacao"></div><div class="leg"><span>Linha cheia: valor estimado para sair dos três</span>${metaTot == null ? '' : `<span>Tracejada: soma das metas, ${esc(fMeta(metaTot))}</span>`}</div>${legReais(C)}</div>`;
+  h += '<p class="nota">Nos cartões, o traço pequeno é o valor de saída em 12 meses e a linha tracejada é a sua meta. Variação positiva é perda que diminuiu.</p>';
+  sec.innerHTML = h;
+  const g = sec.querySelector('.graf'); if (g) g._g = {serie: C.serie, meta: metaTot, reais: C.reais};
+  sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir));
+  pendNaSituacao(); redesenharGraficos();
+}
+function pendNaSituacao(){
+  const el = document.querySelector('#tela-situacao [data-pend]'); if (!el || !AG_DEC) return;
+  if (AG_ERRO) { el.textContent = 'sem conexão para ler'; return; }
+  const n = itensAgenda().filter(it => estadoItem(it).pend).length;
+  el.innerHTML = `<button type="button" class="link">${n === 0 ? 'nenhuma' : n}</button>`; el.firstChild.onclick = () => abrir('agenda');
+}
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function renderAparelho(aviso){
+  const sec = $('tela-aparelho');
+  if (LOCAL) {
+    sec.innerHTML = `<div class="card"><h2>Este computador</h2><p>O app deste PC é um arquivo local: abre sem internet e sem senha, com os números da última atualização${R && R.gerado_em ? ` (${esc(R.gerado_em)})` : ''}.</p>
+      <p class="mut">A atualização roda sozinha todo dia às 20h30, com o PC ligado. Se a janela estava aberta nessa hora, os números novos entram quando você voltar a ela.</p></div>`;
+    return;
+  }
+  const liga = guardarLigado(), g = guardado(), iphone = /iPhone|iPad/.test(navigator.userAgent);
+  sec.innerHTML = `<div class="card"><h2>Guardar os números neste aparelho</h2>
+      <label class="chk"><input type="checkbox" id="apLiga"${liga ? ' checked' : ''}><span><b>Consultar sem internet</b><br>Guarda aqui a última cópia dos números dos swaps. Quem abrir este aparelho desbloqueado consegue vê-la sem senha. Vem desligado.</span></label>
+      <p class="mut" id="apSit">${g ? `Cópia guardada em ${fdt(g.em)}.` : 'Nenhum número guardado neste aparelho.'}</p>
+      <button type="button" class="btn perigo" id="apApaga"${g || liga ? '' : ' disabled'}>Apagar deste aparelho</button>
+      <div class="msg ok" role="status">${esc(aviso || '')}</div>
+      <p class="nota">“Sair” também apaga. A cópia traz as telas dos swaps e da carteira; diário, envios, documentos técnicos e dados sempre pedem internet.</p></div>
+    <div class="card"><h2>Instalar como aplicativo</h2>${instalado() ? '<p class="mut">Já está instalado: você abriu pelo ícone.</p>' : iphone || !/Windows/.test(navigator.userAgent)
+      ? '<ol class="passos"><li>Abra esta página no Safari.</li><li>Toque em Compartilhar, o quadrado com a seta para cima.</li><li>Escolha “Adicionar à Tela de Início” e confirme.</li><li>Abra pelo ícone novo e entre com a sua senha uma vez.</li></ol>'
+      : '<p class="mut">No Chrome ou no Edge, use o botão de instalar no fim da barra de endereço.</p>'}</div>
+    <div class="card"><h2>Situação do app</h2><dl class="cmp"><dt>Conexão</dt><dd>${navigator.onLine ? 'com internet' : 'sem internet'}</dd><dt>Abre sem internet</dt><dd>${navigator.serviceWorker && navigator.serviceWorker.controller ? 'sim' : 'ainda não: recarregue uma vez'}</dd><dt>Versão</dt><dd>${esc(MINHA_VERSAO || '—')}</dd></dl></div>`;
+  $('apLiga').onchange = e => {
+    let txt;
+    if (e.target.checked) {
+      try { localStorage.setItem(CH_LIGA, '1'); } catch (x) {}
+      const ok = guardarLigado() && (DO_APARELHO || !BRUTO || guardarNoAparelho());
+      txt = !ok ? 'Este aparelho não deixou guardar.' : BRUTO ? 'Pronto: guardado.' : 'Ligado. A cópia entra assim que os números carregarem.';
+    } else { limparAparelho(); txt = 'Desligado e apagado deste aparelho.'; }
+    renderAparelho(txt);
+  };
+  $('apApaga').onclick = () => { limparAparelho(); renderAparelho('Apagado deste aparelho. A opção também foi desligada.'); };
+}
+
+// ====================================================================================================
 // 8. CARTEIRA
 // ====================================================================================================
 function renderCarteira(){
@@ -575,7 +731,7 @@ function renderCarteira(){
   const ordem = ['s30a', 's35', 's30b'].map(swapPorId).filter(Boolean);
   const metas = (R.swaps || []).map(s => s.meta), metaTot = metas.every(num) ? metas.reduce((a, b) => a + b, 0) : null;
   const todosZero = metas.length && metas.every(m => m === 0);
-  let h = `<div class="hero ${tipo}"><span class="rot">${rot}</span><b class="valor" data-k="carteira_valor_hoje">${fR(C.valor_hoje)}</b><div class="sub-p">é o que a carteira toda valeria se os três swaps fossem encerrados hoje (estimativa)${num(C.erro_reais) ? `, com margem de erro de ± <span data-k="carteira_erro">${fR(C.erro_reais)}</span>` : ''}. O valor que vale é a cotação que o banco informar.${C.swaps_com_cotacao ? ` Com ${C.swaps_com_cotacao === 1 ? 'a cotação de saída registrada' : 'as cotações de saída registradas'}, o valor para sair de tudo hoje seria perto de <b>${fRs(C.valor_saida)}</b>${Math.round(C.desconto_saida) < 0 ? ` (${fR(C.desconto_saida)} a mais do que o valor de mercado)` : ''}.` : ''}</div></div>`;
+  let h = `<div class="hero ${tipo}"><span class="rot">${rot}</span><b class="valor" data-k="carteira_valor_hoje">${fR(C.valor_hoje)}</b><div class="origs">${tagOrigem(C.reais)}${tagBanco(C.reais)}</div><div class="sub-p">é o que a carteira toda valeria se os três swaps fossem encerrados hoje (estimativa)${num(C.erro_reais) ? `, com margem de erro de ± <span data-k="carteira_erro">${fR(C.erro_reais)}</span>` : ''}. O valor que vale é a cotação que o banco informar.${C.swaps_com_cotacao ? ` Com ${C.swaps_com_cotacao === 1 ? 'a cotação de saída registrada' : 'as cotações de saída registradas'}, o valor para sair de tudo hoje seria perto de <b>${fRs(C.valor_saida)}</b>${Math.round(C.desconto_saida) < 0 ? ` (${fR(C.desconto_saida)} a mais do que o valor de mercado)` : ''}.` : ''}</div></div>`;
   h += blocoPct('carteira');
   h += '<div class="bloco-t">Cada swap</div>' + ordem.map(s => {
     const st = statusEf(s);
@@ -607,7 +763,7 @@ function renderCarteira(){
   if (C.se_nenhum_chegar) h += `<p class="peq" style="margin:12px 0 0">Se nenhum chegar, o valor da carteira em ${esc(C.se_nenhum_chegar.quando || 'lá')} fica perto de <b class="${cor(C.se_nenhum_chegar.tipico)}">${fRs(C.se_nenhum_chegar.tipico)}</b>${fxTxt(C.se_nenhum_chegar.tipico_faixa)} no resultado típico e <b class="${cor(C.se_nenhum_chegar.ruim)}">${fRs(C.se_nenhum_chegar.ruim)}</b> num cenário ruim.</p>`;
   h += '<p class="nota" style="margin:10px 0 0">Simulação própria, com margem grande; serve para ter noção, não para prever.</p></div>';
   if (C.caixa_2030) h += `<div class="card"><div class="bloco-t">Os swaps de 2030 até o vencimento</div><p style="margin:0">Se os dois forem até o vencimento (${fD(C.caixa_2030.data)})${C.caixa_2030.prob ? `, o que acontece em ${faixaCurta(C.caixa_2030.prob)} das simulações` : ''}, você paga ou recebe a diferença em dinheiro. É o dinheiro que precisa estar disponível nessa data:</p><div class="tres">${[['Cenário bom', C.caixa_2030.bom, 'bom'], ['Cenário médio', C.caixa_2030.medio, 'medio'], ['Cenário ruim', C.caixa_2030.ruim, 'ruim']].map(([n2, v, k]) => `<div>${n2}<b class="${cor(v)}" data-k="carteira_caixa_${k}">${pagaRec(v)}</b></div>`).join('')}</div></div>`;
-  if (C.serie && C.serie.length > 1) h += `<div class="card"><div class="bloco-t">Valor estimado da carteira nos últimos 12 meses</div><div class="graf" data-g="carteira"></div><div class="leg"><span>Linha azul: total dos três swaps</span>${metaTot == null ? '' : `<span>Tracejada: soma das metas, ${esc(fMeta(metaTot))}</span>`}</div>${legReais(C)}</div>`;
+  if (C.serie && C.serie.length > 1) h += `<div class="card"><div class="bloco-t">Valor estimado da carteira nos últimos 12 meses</div><div class="graf" data-g="carteira"></div><div class="leg"><span>Linha cheia: total dos três swaps</span>${metaTot == null ? '' : `<span>Tracejada: soma das metas, ${esc(fMeta(metaTot))}</span>`}</div>${legReais(C)}</div>`;
   sec.innerHTML = h;
   ligarEvo(sec);
   const g = sec.querySelector('.graf'); if (g) g._g = {serie:C.serie, meta:metaTot, reais:C.reais};
@@ -814,7 +970,7 @@ function renderNovo(){
           if (ins.error) throw ins.error;
           $('pArq').value = '';
           pm('Arquivo enviado e anotado no diário. Ele ainda não entra nas contas: digite os números aqui ou peça ao Claude para ler o arquivo no PC.', 'ok');
-        } catch (e) { pm('Não foi possível enviar: ' + (e.message || e), 'err'); }
+        } catch (e) { pm('Não foi possível enviar: ' + txtErro(e), 'err'); }
         finally { $('pBtn').disabled = false; }
         return;
       }
@@ -827,11 +983,11 @@ function renderNovo(){
       if (num(o.justa) && (o.justa < 5 || o.justa > 40)) return pm('A taxa justa informada parece fora do normal; confira.', 'err');
       $('pBtn').disabled = true; pm('Registrando…');
       try { if (arq) o.arq = await subir(); }
-      catch (e) { $('pBtn').disabled = false; return pm('Não foi possível enviar o arquivo: ' + (e.message || e), 'err'); }
+      catch (e) { $('pBtn').disabled = false; return pm('Não foi possível enviar o arquivo: ' + txtErro(e), 'err'); }
       const ins = await sb.from('contatos_assessor').insert({data_contato: o.data, swap: 'novo', tipo: 'resposta_banco', canal: 'email',
         texto: (linhaProposta(o) + '\n' + textoProposta(o)).slice(0, 2000), cotacao_informada: num(o.saida) ? o.saida : null});
       $('pBtn').disabled = false;
-      if (ins.error) return pm('Não foi possível registrar: ' + ins.error.message, 'err');
+      if (ins.error) return pm('Não foi possível registrar: ' + txtErro(ins.error), 'err');
       $('pArq').value = '';
       try { localStorage.setItem(CHAVE_OFERTA, JSON.stringify({valor: o.valor, taxa: o.taxa, data: o.data})); } catch (e) {}
       pm('Registrada no diário. Já aparece como “Última oferta do assessor” neste aparelho; a comparação com a conta própria entra na próxima atualização do PC (20h30).', 'ok');
@@ -851,7 +1007,7 @@ const fP2 = v => num(v) ? v.toLocaleString('pt-BR', {minimumFractionDigits:2, ma
 const fVar = v => !num(v) ? '—' : (Math.abs(v) < 0.005 ? 'igual' : (v > 0 ? 'subiu ' : 'caiu ') + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) + (Math.abs(v) >= 2 ? ' pontos' : ' ponto'));
 // gráfico simples de linhas em % (SVG próprio). linhas: [{serie:[[rotulo, valor]], cor, tracejar:[rotulos]}]
 function graficoPct(linhas, rotX, desc){
-  const W = 340, H = 150, pl = 34, pr = 8, pt = 8, pb = 20;
+  const largo = innerWidth > 760, W = largo ? 680 : 340, H = largo ? 220 : 150, pl = 38, pr = 8, pt = 8, pb = 22;
   const todos = linhas.flatMap(l => l.serie.map(p => p[1])); if (todos.length < 2) return '';
   let lo = Math.floor(Math.min(...todos) - 0.3), hi = Math.ceil(Math.max(...todos) + 0.3); if (hi - lo < 2) hi = lo + 2;
   const n = Math.max(...linhas.map(l => l.serie.length));
@@ -860,7 +1016,7 @@ function graficoPct(linhas, rotX, desc){
   for (let v = lo; v <= hi; v += Math.max(1, Math.round((hi - lo) / 4))) g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)" stroke-width="1"/><text x="${pl - 5}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v}%</text>`;
   linhas.forEach(l => {
     const off = n - l.serie.length, d = l.serie.map((p, i) => (i ? 'L' : 'M') + X(i + off).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
-    g += `<path d="${d}" fill="none" stroke="${l.cor}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    g += `<path d="${d}" fill="none" stroke="${l.cor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
     const u = l.serie[l.serie.length - 1]; g += `<circle cx="${X(n - 1).toFixed(1)}" cy="${Y(u[1]).toFixed(1)}" r="3.4" fill="${l.cor}"/>`;
   });
   g += `<text x="${pl}" y="${H - 5}">${esc(rotX[0])}</text><text x="${((pl + W - pr) / 2).toFixed(0)}" y="${H - 5}" text-anchor="middle">${esc(rotX[1])}</text><text x="${W - pr}" y="${H - 5}" text-anchor="end">${esc(rotX[2])}</text>`;
@@ -869,7 +1025,7 @@ function graficoPct(linhas, rotX, desc){
 function cartaoInflacao(titulo, B, nomeIndice, meta, extra){
   if (!B || !B.serie || B.serie.length < 2) return `<div class="card"><div class="bloco-t">${titulo}</div><p class="mut">Sem dados nesta atualização.</p></div>`;
   const T = B.tendencia || {}, of = B.serie.filter(p => !(B.estimados || []).includes(p[0]));
-  const linhas = [{serie: of, cor: 'var(--s1)'}].concat(extra && extra.serie && extra.serie.length > 1 ? [{serie: extra.serie.filter(p => !(extra.estimados || []).includes(p[0])), cor: 'var(--am)'}] : []);
+  const linhas = [{serie: of, cor: 'var(--s1)'}].concat(extra && extra.serie && extra.serie.length > 1 ? [{serie: extra.serie.filter(p => !(extra.estimados || []).includes(p[0])), cor: 'var(--g2)'}] : []);
   const rx = [fMesCurto(of[0][0]), fMesCurto(of[Math.floor(of.length / 2)][0]), fMesCurto(of[of.length - 1][0])];
   return `<div class="card"><div class="bloco-t">${titulo}</div>
     <div class="grande" data-k="${B === (R.inflacao || {}).br ? 'ipca' : 'cpi'}">${fP2(B.ultimo.valor)}</div>
@@ -877,7 +1033,7 @@ function cartaoInflacao(titulo, B, nomeIndice, meta, extra){
     <p style="margin:10px 0 0">Direção recente: <span class="tend">${esc(T.rotulo || '—')}</span></p>
     <div class="tres3"><div>em 3 meses<b>${fVar(T.var_3m)}</b></div><div>em 6 meses<b>${fVar(T.var_6m)}</b></div><div>em 12 meses<b>${fVar(T.var_12m)}</b></div></div>
     ${graficoPct(linhas, rx)}
-    <div class="leg2"><span><i style="background:var(--s1)"></i>${nomeIndice}</span>${extra && extra.rotulo ? `<span><i style="background:var(--am)"></i>${extra.rotulo}</span>` : ''}</div>
+    <div class="leg2"><span><i style="background:var(--s1)"></i>${nomeIndice}</span>${extra && extra.rotulo ? `<span><i style="background:var(--g2)"></i>${extra.rotulo}</span>` : ''}</div>
     <p class="peq" style="margin:8px 0 0">Nos últimos 24 meses variou entre ${fP2(T.minimo_24m)} e ${fP2(T.maximo_24m)}. ${meta}</p>
     ${extra && extra.texto ? `<p class="peq" style="margin:6px 0 0">${extra.texto}</p>` : ''}
     ${B.estimativa_recente ? `<p class="peq" style="margin:6px 0 0">${fMesAno(B.estimativa_recente.mes)}: cerca de ${B.estimativa_recente.valor.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1})}%. É uma estimativa: o índice do mesmo mês do ano anterior não foi publicado, então a comparação de 12 meses é aproximada e não entra no gráfico.</p>` : ''}
@@ -936,9 +1092,9 @@ function renderEntrada(){
     const rx = [fD(S[0][0]).slice(3), fD(S[Math.floor(S.length / 2)][0]).slice(3), fD(S[S.length - 1][0]).slice(3)];
     const u = S[S.length - 1];
     h += `<div class="card"><div class="bloco-t">Juros longos e a média de 60 pregões</div>
-      ${graficoPct([{serie: S.map(p => [p[0], p[2]]), cor: 'var(--am)'}, {serie: S.map(p => [p[0], p[1]]), cor: 'var(--s1)'}], rx)}
-      <div class="leg2"><span><i style="background:var(--s1)"></i>Juros longos (8 anos)</span><span><i style="background:var(--am)"></i>Média de 60 pregões</span></div>
-      <p class="peq" style="margin:8px 0 0">Hoje: juros longos ${fP2(u[1])}, média ${fP2(u[2])}. A linha azul abaixo da amarela por algumas semanas indica que a tendência virou para baixo.</p></div>`;
+      ${graficoPct([{serie: S.map(p => [p[0], p[2]]), cor: 'var(--g2)'}, {serie: S.map(p => [p[0], p[1]]), cor: 'var(--s1)'}], rx)}
+      <div class="leg2"><span><i style="background:var(--s1)"></i>Juros longos (8 anos)</span><span><i style="background:var(--g2)"></i>Média de 60 pregões</span></div>
+      <p class="peq" style="margin:8px 0 0">Hoje: juros longos ${fP2(u[1])}, média ${fP2(u[2])}. A linha dos juros longos abaixo da linha da média por algumas semanas indica que a tendência virou para baixo.</p></div>`;
   }
   E.grupos.forEach(g => {
     h += `<div class="card"><div class="bloco-t">${esc(g.titulo)} · ${esc(g.pergunta)}</div>` + g.itens.map(i => {
@@ -1146,7 +1302,7 @@ const fPc = (v, c = 1) => !num(v) ? '—' : (Math.abs(v) < 0.5 * Math.pow(10, -c
 const EVO = {ref: null, alvo: 'carteira', todos: false};
 function dadosEvo(){
   const ls = ['s30a', 's35', 's30b'].map(swapPorId).filter(s => s && s.serie && s.serie.length > 1 && s.contrato && num(s.contrato.valor))
-    .map((s, i) => ({id: s.id, rot: s.rotulo, N: s.contrato.valor, serie: s.serie, cor: ['var(--am)', 'var(--s1)', 'var(--s3)'][i]}));
+    .map((s, i) => ({id: s.id, rot: s.rotulo, N: s.contrato.valor, serie: s.serie, cor: ['var(--g1)', 'var(--g2)', 'var(--g3)'][i]}));
   const C = R.carteira;
   if (ls.length !== 3 || !C || !C.serie || C.serie.length < 2) return null;
   return [...ls, {id: 'carteira', rot: 'Carteira', N: ls.reduce((a, l) => a + l.N, 0), serie: C.serie, cor: 'var(--fg)'}];
@@ -1231,7 +1387,7 @@ function renderSaida(){
   const S = R.saida;
   if (!S) { sec.innerHTML = '<div class="card"><h2>Plano de saída</h2><p class="mut">Estes dados entram na próxima atualização do PC (20h30).</p></div>'; return; }
   const pc = v => Math.round(v * 100) + '%', M = S.metas, Y = S.ano, he = S.historia.mesmo_estado, ht = S.historia.todos, E = S.estado || {};
-  let h = `<div class="hero ${S.total < 0 ? 'prej' : 'luc'}"><span class="rot">SAIR DOS TRÊS HOJE</span><b class="valor">${fRs(S.total)}</b><div class="sub-p">${S.desconto < 0 ? `Pela cotação do banco de ${fD(S.cotacao.data)}. São <b>${fR(S.desconto)}</b> a mais de perda do que a estimativa do app (${fRs(S.total_estimado)}, curva de ${fD(S.data)}).` : `Estimativa de ${fD(S.data)}.`} Cada ponto que os juros longos caírem melhora a carteira em cerca de <b>${fR(S.por_ponto)}</b>; cada ponto que subirem piora em valor parecido.</div></div>`;
+  let h = `<div class="hero ${S.total < 0 ? 'prej' : 'luc'}"><span class="rot">SAIR DOS TRÊS HOJE</span><b class="valor">${fRs(S.total)}</b><div class="origs">${tagOrigem((R.carteira || {}).reais)}${tagBanco((R.carteira || {}).reais)}</div><div class="sub-p">${S.desconto < 0 ? `Pela cotação do banco de ${fD(S.cotacao.data)}. São <b>${fR(S.desconto)}</b> a mais de perda do que a estimativa do app (${fRs(S.total_estimado)}, curva de ${fD(S.data)}).` : `Estimativa de ${fD(S.data)}.`} Cada ponto que os juros longos caírem melhora a carteira em cerca de <b>${fR(S.por_ponto)}</b>; cada ponto que subirem piora em valor parecido.</div></div>`;
   h += blocoPct('carteira');
   h += `<div class="card"><div class="bloco-t">Onde você está no último ano</div><dl class="cmp">
     <dt>Pior dia (${fD(Y.pior.data)})</dt><dd class="neg">${fRs(Y.pior.valor)}</dd>
@@ -1467,13 +1623,13 @@ async function carregarDecisoes(){
   if (LOCAL || !sb) { try { AG_HIST = JSON.parse(localStorage.getItem(CHAVE_AG) || '[]'); if (!Array.isArray(AG_HIST)) AG_HIST = []; } catch(e) { AG_HIST = []; } }
   else {
     const { data, error } = await sb.from('agenda_decisoes').select('item,ciclo,frequencia,decisao,titulo,criado_em').order('id', {ascending:false}).limit(400);
-    if (error) { AG_ERRO = error.message; AG_HIST = []; } else AG_HIST = data || [];
+    if (error) { AG_ERRO = txtErro(error); AG_HIST = []; } else AG_HIST = data || [];
   }
   AG_DEC = {}; AG_HIST.forEach(r => { const k = r.item + '|' + r.ciclo; if (!AG_DEC[k]) AG_DEC[k] = r; });   // a lista vem da mais recente para a mais antiga
 }
 async function guardarDecisao(it, ciclo, decisao){
   const reg = {item:it.id, ciclo:ciclo.chave, frequencia:it.freq, decisao, titulo:String(it.titulo || '').slice(0, 200)};
-  if (!LOCAL && sb) { const ins = await sb.from('agenda_decisoes').insert(reg); if (ins.error) return ins.error.message; }
+  if (!LOCAL && sb) { const ins = await sb.from('agenda_decisoes').insert(reg); if (ins.error) return txtErro(ins.error); }
   const linha = {...reg, criado_em:new Date().toISOString()};
   AG_HIST.unshift(linha); AG_DEC[it.id + '|' + ciclo.chave] = linha;
   if (LOCAL || !sb) { try { localStorage.setItem(CHAVE_AG, JSON.stringify(AG_HIST.slice(0, 300))); } catch(e) {} }
@@ -1487,9 +1643,11 @@ function estadoItem(it){
 }
 const itensAgenda = () => (R && R.agenda && Array.isArray(R.agenda.itens)) ? R.agenda.itens : [];
 function marcarAgenda(){
+  pendNaSituacao();
   const n = String(AG_DEC ? itensAgenda().filter(it => estadoItem(it).pend).length : 0);
   const b = document.querySelector('#nav button[data-s="agenda"]'), m = $('barra').querySelector('[data-mais]');
-  if (b) b.dataset.n = n; if (m) m.dataset.n = n;
+  if (b) b.dataset.n = n; if (m) m.dataset.n = 0;
+  const ba = $('barra').querySelector('[data-s="agenda"]'); if (ba) ba.dataset.n = n;
 }
 function cartaoAgenda(it){
   const e = estadoItem(it), chip = e.dec === 'acatado' || e.feito ? 'ok' : (e.dec === 'descartado' ? 'normal' : it.estado);
@@ -1626,7 +1784,7 @@ async function mostrarDiario(){
     const ins = await sb.from('contatos_assessor').insert({data_contato: $('dData').value, swap: $('dSwap').value, tipo: $('dTipo').value,
       canal: $('dCanal').value, texto: texto.slice(0, 2000), cotacao_informada: cot});
     $('dBtn').disabled = false;
-    if (ins.error) return m('Não foi possível registrar: ' + ins.error.message, 'err');
+    if (ins.error) return m('Não foi possível registrar: ' + txtErro(ins.error), 'err');
     m('Registrado.', 'ok'); $('dTexto').value = ''; $('dCot').value = ''; $('dCotPrev').textContent = '';
     carregarDiario();
   };
@@ -1635,7 +1793,7 @@ async function mostrarDiario(){
 }
 async function carregarDiario(){
   const { data, error } = await sb.from('contatos_assessor').select('data_contato,swap,tipo,canal,cotacao_informada,texto,criado_em').order('data_contato', {ascending:false}).order('id', {ascending:false}).limit(200);
-  if (error) { $('dLista').innerHTML = '<div class="card"><p>Erro ao ler o diário: ' + esc(error.message) + '</p></div>'; return; }
+  if (error) { $('dLista').innerHTML = '<div class="card"><p>Erro ao ler o diário: ' + esc(txtErro(error)) + '</p></div>'; return; }
   DIARIO = data || []; renderDiario();
 }
 
@@ -1657,7 +1815,7 @@ async function mostrarDados(){
   const [s, h] = await Promise.all([
     sb.from('sinais').select('*').order('data_curva', {ascending:false}).limit(60),
     sb.from('historico_diario').select('*').order('data', {ascending:false}).limit(400)]);
-  if (s.error || h.error) { $('dados').textContent = 'Erro: ' + (s.error || h.error).message; return; }
+  if (s.error || h.error) { $('dados').textContent = 'Não foi possível ler: ' + txtErro(s.error || h.error); return; }
   const S = s.data, Hh = h.data;
   $('dados').innerHTML = `
     <h1>Registro das atualizações</h1>
@@ -1691,11 +1849,11 @@ const LIM_META = {m30a:100000, m35:400000, m30b:300000};
 }));
 async function carregarMetas(){
   const { data, error } = await sb.from('metas_saida').select('criado_em,s35,s30a,s30b,status').order('criado_em',{ascending:false}).limit(8);
-  if (error) { $('mHist').innerHTML = '<tr><td>Erro: '+error.message+'</td></tr>'; return; }
+  if (error) { $('mHist').innerHTML = '<tr><td>Não foi possível ler: '+esc(txtErro(error))+'</td></tr>'; return; }
   const vig = {}; (data||[]).slice().reverse().forEach(r => { if (String(r.status).startsWith('aplicado')) ['s30a','s35','s30b'].forEach(k => { if (r[k] != null) vig[k] = r[k]; }); });
   $('m30a').placeholder = 'atual: ' + fMeta(vig.s30a); $('m35').placeholder = 'atual: ' + fMeta(vig.s35); $('m30b').placeholder = 'atual: ' + fMeta(vig.s30b);
   $('mHist').innerHTML = '<tr><th>Pedido em</th><th>2030 menor</th><th>2035</th><th>2030 maior</th><th>Situação</th></tr>' +
-    (data||[]).map(r => '<tr><td>'+fdt(r.criado_em)+'</td><td>'+fMeta(r.s30a)+'</td><td>'+fMeta(r.s35)+'</td><td>'+fMeta(r.s30b)+'</td><td style="white-space:normal;text-align:left">'+r.status+'</td></tr>').join('');
+    (data||[]).map(r => '<tr><td>'+fdt(r.criado_em)+'</td><td>'+fMeta(r.s30a)+'</td><td>'+fMeta(r.s35)+'</td><td>'+fMeta(r.s30b)+'</td><td style="white-space:normal;text-align:left">'+esc(r.status)+'</td></tr>').join('');
 }
 $('mBtn').onclick = async () => {
   const mMsg = (t, tipo='') => { $('mMsg').textContent = t; $('mMsg').className = 'msg ' + tipo; };
@@ -1706,7 +1864,7 @@ $('mBtn').onclick = async () => {
   $('mBtn').disabled = true; mMsg('Salvando…');
   const ins = await sb.from('metas_saida').insert(v);
   $('mBtn').disabled = false;
-  if (ins.error) return mMsg('Não foi possível salvar: ' + ins.error.message, 'err');
+  if (ins.error) return mMsg('Não foi possível salvar: ' + txtErro(ins.error), 'err');
   mMsg('Metas salvas. O PC aplica na próxima atualização.', 'ok');
   ['m30a','m35','m30b'].forEach(i => { $(i).value = ''; }); ['pm30a','pm35','pm30b'].forEach(i => $(i).textContent = '');
   carregarMetas();
@@ -1748,7 +1906,7 @@ async function mostrarEnviar(){
   if (!$('eData').value) $('eData').value = new Date(Date.now() - new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
   document.querySelectorAll('#eTipo input').forEach(r => r.onchange = () => document.querySelectorAll('#eTipo .tipo').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)));
   const { data, error } = await sb.from('posicao_informada').select('criado_em,data_ref,s35,s30a,s30b,arquivo,status,tipo').order('criado_em',{ascending:false}).limit(10);
-  $('eHist').innerHTML = error ? '<tr><td>Erro: '+error.message+'</td></tr>' :
+  $('eHist').innerHTML = error ? '<tr><td>Não foi possível ler: '+esc(txtErro(error))+'</td></tr>' :
     '<tr><th>Enviado</th><th>Posição de</th><th>O que é</th><th>Total</th><th>Situação</th></tr>' +
     (data||[]).map(r => { const vs = [r.s35,r.s30a,r.s30b].filter(x=>x!=null), todos3 = vs.length === 3, t = vs.length ? vs.reduce((a,b)=>a+(+b),0) : null;
       return '<tr><td>'+fdt(r.criado_em)+'</td><td>'+r.data_ref.split('-').reverse().join('/')+'</td><td>'+(r.tipo==='saida'?'Cotação de saída':'Valor de mercado')+'</td><td class="'+(t==null?'':cl(t))+'">'+(t==null?'só arquivo':brl(t)+(todos3?'':' ('+vs.length+' swap'+(vs.length>1?'s':'')+')'))+'</td><td style="white-space:normal;text-align:left">'+esc(r.status)+'</td></tr>'; }).join('');
@@ -1783,10 +1941,10 @@ $('eBtn').onclick = async () => {
     eMsg('Enviado. O PC vai processar na próxima atualização (20h30).', 'ok');
     ['eArq','e35','e30a','e30b','eTot','eObs'].forEach(i => $(i).value = ''); prever();
     mostrarEnviar();
-  } catch (e) { eMsg('Não foi possível enviar: ' + (e.message || e), 'err'); }
+  } catch (e) { eMsg('Não foi possível enviar: ' + txtErro(e), 'err'); }
   finally { $('eBtn').disabled = false; }
 };
-if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
+if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { limparAparelho(true); location.reload(); } });
 
 // ====================================================================================================
 // 12. PARTIDA
@@ -1796,19 +1954,30 @@ if (LOCAL) {
   catch (e) { $('app').classList.remove('hidden'); $('conteudo').innerHTML = '<div class="card"><h2>Não foi possível ler o resumo local</h2><p class="mut">' + esc(e.message || e) + '</p></div>'; }
 } else iniciar();
 
-// App aberto pela tela inicial do celular pode reusar o index.html antigo (o GitHub Pages guarda por 10 min):
-// confere a versão publicada ao abrir e ao voltar para o app, e recarrega uma vez se houver versão nova.
+// ---------- conexão: aviso no topo e busca dos números quando a internet volta
+function marcarRede(){ if (LOCAL) return; const el = $('estado'); el.textContent = navigator.onLine ? '' : 'sem conexão'; el.className = 'estado' + (navigator.onLine ? '' : ' fora'); }
+async function recarregarDados(){
+  await carregarResumo(); await carregarDecisoes(); marcarAgenda();
+  // não refaz telas com formulário, para não apagar o que está sendo digitado
+  if (ATUAL && !['doc', 'dados', 'enviar', 'diario', 'novo', 'swap'].includes(telaAtual().tipo)) { const y = scrollY; await abrir(ATUAL); scrollTo(0, y); } else if (ATUAL) renderFaixa(telaAtual());
+}
+addEventListener('offline', marcarRede);
+addEventListener('online', () => { marcarRede(); if (!LOCAL && !$('app').classList.contains('hidden')) recarregarDados(); });
+marcarRede();
+
+// ---------- PC: janela deixada aberta pega os números novos ao voltar para ela
+if (LOCAL) { const aberto = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - aberto > 36e5) location.reload(); }); }
+
+// ---------- app instalado: abre sem conexão (sw.js) e avisa quando há versão nova; quem troca é a pessoa, para não perder o que digitou
 (function () {
-  if (location.protocol !== 'https:') return;
-  const s = document.querySelector('script[src*="app.js?v="]'); const meu = s && s.getAttribute('src').split('v=')[1];
-  if (!meu) return;
-  const conferir = () => fetch('index.html?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
-    const m = t.match(/app\.js\?v=(\w+)/);
-    if (m && m[1] !== meu && sessionStorage.getItem('recarregou') !== m[1]) {
-      sessionStorage.setItem('recarregou', m[1]);
-      location.replace(location.pathname + '?v=' + m[1] + location.hash);
-    }
+  if (LOCAL || !('serviceWorker' in navigator) || !isSecureContext) return;
+  const tinha = !!navigator.serviceWorker.controller; let pediu = false;
+  const avisar = r => { if (!r.waiting || !tinha) return; $('novaVersao').classList.remove('hidden');
+    $('atualizarApp').onclick = () => { pediu = true; r.waiting && r.waiting.postMessage('assumir'); }; };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (pediu) location.reload(); });
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => {
+    avisar(r);
+    r.addEventListener('updatefound', () => { const n = r.installing; n && n.addEventListener('statechange', () => { if (n.state === 'installed') avisar(r); }); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); });
   }).catch(() => {});
-  conferir();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conferir(); });
 })();

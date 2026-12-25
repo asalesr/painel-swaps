@@ -5,26 +5,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#2a2e35">
+<meta name="theme-color" content="#18201c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<meta name="apple-mobile-web-app-title" content="Swaps">
 <title>Painel de Juros</title>
 <script>try{const t=localStorage.getItem('swapsTema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="app.css?v=20261222c">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="app.css?v=a6911716b0">
+<script src="vendor/supabase-2.45.4.min.js"></script>
 </head>
 <body>
 <!-- Estrutura. O menu (#nav) e a barra inferior (#barra) são gerados por app.js a partir da lista TELAS (fonte única).
      Layout: skill layout-app-responsivo (PC > 760 px: menu lateral; celular: barra inferior + "Mais"). -->
 
 <section id="login" class="hidden">
-  <h1>Painel de juros e swaps</h1>
-  <p class="mut">Acesso restrito. Os dados só aparecem para o dono, depois do login.</p>
-  <div class="card">
+  <div class="login-marca"><img src="icones/icone.svg" alt="" width="64" height="64"><div class="kicker">Acesso restrito</div><h1>Painel de juros e swaps</h1>
+  <p class="mut">Os dados só aparecem para o dono, depois do login.</p></div>
+  <form class="card" id="formLogin" onsubmit="return false">
     <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" inputmode="email">
     <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password">
     <button class="pri" id="entrar">Entrar</button>
-    <button class="link" id="criar">Primeiro acesso: criar senha</button>
-    <div class="msg" id="msg"></div>
-  </div>
+    <button class="link" id="criar" type="button">Primeiro acesso: criar senha</button>
+    <div class="msg" id="msg" role="status"></div>
+  </form>
 </section>
 
 <div id="app" class="hidden">
@@ -39,11 +43,14 @@
   <div id="veu" aria-hidden="true"></div>
   <nav id="barra" aria-label="Telas principais"></nav>
 
-  <header id="topo"><h1 id="titulo"></h1></header>
+  <header id="topo"><h1 id="titulo"></h1><span id="estado" class="estado"></span></header>
 
   <main id="conteudo">
+    <div id="novaVersao" class="aviso hidden" role="status">Há uma versão nova do app. <button type="button" class="btn" id="atualizarApp">Atualizar agora</button></div>
     <div id="faixa"></div>
     <div id="info" class="mut"></div>
+
+    <section id="tela-situacao" class="tela" aria-live="polite"></section>
 
     <!-- Uma aba por swap (mesma estrutura, preenchida por app.js) -->
     <section id="tela-s30a" class="tela" aria-live="polite"></section>
@@ -91,7 +98,7 @@
 
     <!-- Painel técnico, Cenários e Panorama: o mesmo quadro, com o documento escolhido -->
     <section id="tela-doc" class="tela">
-      <div class="precisa-login doc-wrap">
+      <div class="doc-wrap">
         <iframe id="quadro" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" title="Conteúdo"></iframe>
       </div>
       <div id="doc-local" class="so-celular"></div>
@@ -101,6 +108,8 @@
       <div id="dados" class="precisa-login"></div>
       <div class="card so-celular"><p>Disponível no app do celular (precisa de login).</p></div>
     </section>
+
+    <section id="tela-aparelho" class="tela"></section>
 
     <section id="tela-enviar" class="tela">
       <div id="enviar" class="precisa-login">
@@ -141,7 +150,7 @@
 </div>
 
 <!--RESUMO_LOCAL-->
-<script src="app.js?v=20261222d"></script>
+<script src="app.js?v=a6911716b0"></script>
 <script>
 /* Olho nos campos de senha: mostra e esconde o que foi digitado, para conferir antes de entrar.
    Vale para todo <input type="password"> da página, inclusive os que aparecem depois. Volta a esconder ao enviar.

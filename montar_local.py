@@ -3,11 +3,13 @@
 Uso:  python montar_local.py resumo.json saida.html [painel.html cenarios.html panorama.html]
 
 - lê o resumo (JSON) e grava um HTML único, com app.css e app.js embutidos e window.RESUMO_LOCAL definido;
-- o supabase-js NÃO entra no HTML local (ele não depende de rede);
+- fontes e ícone entram embutidos: o arquivo é um só e abre de qualquer pasta, sem internet;
+- o supabase-js, o manifesto e o modo offline NÃO entram no HTML local (ele não depende de rede);
 - os três últimos argumentos (opcionais) são os caminhos dos documentos técnicos: viram window.LINKS_LOCAIS
-  (links na tela "Mais"). Se faltarem, essas telas mostram "Disponível no app do celular".
+  (mostrados dentro das telas técnicas). Se faltarem, essas telas mostram "Disponível no app do celular".
 O arquivo de saída contém os dados reais do resumo: não o coloque em pasta pública.
 """
+import base64
 import json
 import pathlib
 import re
@@ -30,6 +32,10 @@ def trocar_uma_vez(texto: str, padrao: str, novo: str, rotulo: str, regex: bool 
     return texto.replace(padrao, novo, 1)
 
 
+def embutir(arquivo: str, tipo: str) -> str:
+    return f"data:{tipo};base64," + base64.b64encode((AQUI / arquivo).read_bytes()).decode("ascii")
+
+
 def main() -> None:
     if len(sys.argv) not in (3, 6):
         sys.exit(__doc__)
@@ -44,8 +50,12 @@ def main() -> None:
     if "</script" in js.lower():
         sys.exit("Erro: app.js contém '</script'; não dá para embutir com segurança.")
 
+    css = re.sub(r'url\("(fonts/[^"]+\.woff2)"\)', lambda m: f'url("{embutir(m[1], "font/woff2")}")', css)
+    html = trocar_uma_vez(html, r'<link rel="manifest"[^>]*>\s*', "", "o manifesto", regex=True)
+    html = trocar_uma_vez(html, r'<link rel="apple-touch-icon"[^>]*>\s*', "", "o ícone do iPhone", regex=True)
+    html = html.replace("icones/icone.svg", embutir("icones/icone.svg", "image/svg+xml"))
     html = trocar_uma_vez(html, r'<link rel="stylesheet" href="app\.css[^"]*">', "<style>\n" + css.replace("</", "<\\/") + "\n</style>", "o link do app.css", regex=True)
-    html = trocar_uma_vez(html, r'<script src="https://cdn\.jsdelivr\.net/npm/@supabase/[^"]*"></script>\s*', "", "o script do supabase-js", regex=True)
+    html = trocar_uma_vez(html, r'<script src="vendor/supabase-[^"]*"></script>\s*', "", "o script do supabase-js", regex=True)
 
     dados = "window.RESUMO_LOCAL = " + escapar(json.dumps(resumo, ensure_ascii=False)) + ";\n"
     if len(sys.argv) == 6:
