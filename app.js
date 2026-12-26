@@ -373,8 +373,14 @@ function blocoSeNao(s){
   }
   return `<div class="card"><div class="bloco-t">E se não chegar?</div>${h || '<p class="mut">Sem estimativa.</p>'}</div>`;
 }
+// pontos do gráfico que são preço informado pelo banco (não estimativa) e o motivo dos dois saltos de outubro
+function legReais(s){
+  const r = s.reais || []; if (!r.length) return '';
+  const tem = d => s.serie[0][0] < d && s.serie[s.serie.length - 1][0] >= d;
+  return `<div class="leg"><span>◆ Preço informado pelo banco ou pela assessoria (${r.length}). A linha passa por eles; entre um e outro, é estimativa.</span></div>${tem('2026-10-26') ? '<p class="peq" style="margin:8px 0 0">Os dois saltos de outubro são do mercado: os juros caíram depois do 1º turno (05/10) e dispararam depois do 2º (26/10).</p>' : ''}`;
+}
 function blocoGrafico(s){
-  return `<div class="card"><div class="bloco-t">Valor estimado de saída nos últimos 12 meses</div><div class="graf" data-g="${s.id}"></div><div class="leg"><span>Linha azul: valor estimado</span><span>Tracejada: sua meta, ${esc(fMeta(s.meta))}</span></div></div>`;
+  return `<div class="card"><div class="bloco-t">Valor estimado de saída nos últimos 12 meses</div><div class="graf" data-g="${s.id}"></div><div class="leg"><span>Linha azul: valor estimado</span><span>Tracejada: sua meta, ${esc(fMeta(s.meta))}</span></div>${legReais(s)}</div>`;
 }
 function blocoContrato(s){
   const c = s.contrato || {};
@@ -505,7 +511,7 @@ function renderSwap(id){
   sec.innerHTML = blocoSemaforo(s) + blocoPct(s.id) + `<div class="grade">${blocoFalta(s)}${blocoEsperar(s)}</div><div class="grade">${blocoChance(s)}${blocoSeNao(s)}</div>` +
     (s.serie && s.serie.length > 1 ? blocoGrafico(s) : '') + blocoBanco(s) + blocoPedido(s) + blocoContrato(s);
   ligarEvo(sec);
-  const g = sec.querySelector('.graf'); if (g) g._g = {serie:s.serie, meta:s.meta};
+  const g = sec.querySelector('.graf'); if (g) g._g = {serie:s.serie, meta:s.meta, reais:s.reais};
   const ir = sec.querySelector('[data-ir-pedir]'); if (ir) ir.onclick = () => sec.querySelector('#pedir-' + s.id).scrollIntoView({behavior:'smooth', block:'start'});
   ligarPedido(sec, s);
   redesenharGraficos();
@@ -536,6 +542,7 @@ function desenharGrafico(el){
     ${num(g.meta) ? `<line x1="${pl}" x2="${W - pr}" y1="${Y(g.meta).toFixed(1)}" y2="${Y(g.meta).toFixed(1)}" stroke="var(--vd)" stroke-width="2" stroke-dasharray="6 4"/><text x="${W - pr}" y="${(Y(g.meta) - 5).toFixed(1)}" text-anchor="end" font-size="11" font-weight="700" fill="var(--vd)">meta</text>` : ''}
     <path d="${linha}" fill="none" stroke="var(--s1)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${X(n - 1).toFixed(1)}" cy="${Y(ult[1]).toFixed(1)}" r="4" fill="var(--s1)"/>
+    ${(g.reais || []).map(p => { let i = -1; g.serie.forEach((q, j) => { if (q[0] <= p[0]) i = j; }); if (i < 0) return ''; const x = X(i), y = Y(g.serie[i][0] === p[0] ? g.serie[i][1] : p[1]); return `<path class="real" d="M${x.toFixed(1)} ${(y - 6).toFixed(1)}l6 6l-6 6l-6 -6z" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"/>`; }).join('')}
     <g class="cruz" style="display:none"><line y1="${pt}" y2="${H - pb}" stroke="var(--fg3)" stroke-width="1"/><circle r="4.5" fill="var(--bg)" stroke="var(--s1)" stroke-width="2"/></g>
     <rect x="${pl}" y="${pt}" width="${W - pl - pr}" height="${H - pt - pb}" fill="transparent"/></svg><div class="gtip">Hoje (${fD(ult[0])}): <b>${fRs(ult[1])}</b>. Toque no gráfico para ver outra data.</div>`;
   const sv = el.querySelector('svg'), cruz = sv.querySelector('.cruz'), tip = el.querySelector('.gtip');
@@ -544,7 +551,8 @@ function desenharGrafico(el){
     const i = Math.max(0, Math.min(n - 1, Math.round((x - pl) / (W - pl - pr) * (n - 1))));
     cruz.style.display = ''; cruz.querySelector('line').setAttribute('x1', X(i)); cruz.querySelector('line').setAttribute('x2', X(i));
     const c = cruz.querySelector('circle'); c.setAttribute('cx', X(i)); c.setAttribute('cy', Y(g.serie[i][1]));
-    tip.innerHTML = `${fD(g.serie[i][0])}: <b>${fRs(g.serie[i][1])}</b>`;
+    const pr = (g.reais || []).find(p => p[0] === g.serie[i][0]);
+    tip.innerHTML = `${fD(g.serie[i][0])}: <b>${fRs(g.serie[i][1])}</b> ${pr ? (pr[3] ? '(informado, valor aproximado)' : '(preço informado)') : '(estimativa)'}`;
   };
   sv.addEventListener('pointermove', mover); sv.addEventListener('pointerdown', mover);
 }
@@ -599,10 +607,10 @@ function renderCarteira(){
   if (C.se_nenhum_chegar) h += `<p class="peq" style="margin:12px 0 0">Se nenhum chegar, o valor da carteira em ${esc(C.se_nenhum_chegar.quando || 'lá')} fica perto de <b class="${cor(C.se_nenhum_chegar.tipico)}">${fRs(C.se_nenhum_chegar.tipico)}</b>${fxTxt(C.se_nenhum_chegar.tipico_faixa)} no resultado típico e <b class="${cor(C.se_nenhum_chegar.ruim)}">${fRs(C.se_nenhum_chegar.ruim)}</b> num cenário ruim.</p>`;
   h += '<p class="nota" style="margin:10px 0 0">Simulação própria, com margem grande; serve para ter noção, não para prever.</p></div>';
   if (C.caixa_2030) h += `<div class="card"><div class="bloco-t">Os swaps de 2030 até o vencimento</div><p style="margin:0">Se os dois forem até o vencimento (${fD(C.caixa_2030.data)})${C.caixa_2030.prob ? `, o que acontece em ${faixaCurta(C.caixa_2030.prob)} das simulações` : ''}, você paga ou recebe a diferença em dinheiro. É o dinheiro que precisa estar disponível nessa data:</p><div class="tres">${[['Cenário bom', C.caixa_2030.bom, 'bom'], ['Cenário médio', C.caixa_2030.medio, 'medio'], ['Cenário ruim', C.caixa_2030.ruim, 'ruim']].map(([n2, v, k]) => `<div>${n2}<b class="${cor(v)}" data-k="carteira_caixa_${k}">${pagaRec(v)}</b></div>`).join('')}</div></div>`;
-  if (C.serie && C.serie.length > 1) h += `<div class="card"><div class="bloco-t">Valor estimado da carteira nos últimos 12 meses</div><div class="graf" data-g="carteira"></div><div class="leg"><span>Linha azul: total dos três swaps</span>${metaTot == null ? '' : `<span>Tracejada: soma das metas, ${esc(fMeta(metaTot))}</span>`}</div></div>`;
+  if (C.serie && C.serie.length > 1) h += `<div class="card"><div class="bloco-t">Valor estimado da carteira nos últimos 12 meses</div><div class="graf" data-g="carteira"></div><div class="leg"><span>Linha azul: total dos três swaps</span>${metaTot == null ? '' : `<span>Tracejada: soma das metas, ${esc(fMeta(metaTot))}</span>`}</div>${legReais(C)}</div>`;
   sec.innerHTML = h;
   ligarEvo(sec);
-  const g = sec.querySelector('.graf'); if (g) g._g = {serie:C.serie, meta:metaTot};
+  const g = sec.querySelector('.graf'); if (g) g._g = {serie:C.serie, meta:metaTot, reais:C.reais};
   sec.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => abrir(b.dataset.ir));
   redesenharGraficos();
 }
@@ -1141,8 +1149,7 @@ function dadosEvo(){
     .map((s, i) => ({id: s.id, rot: s.rotulo, N: s.contrato.valor, serie: s.serie, cor: ['var(--am)', 'var(--s1)', 'var(--s3)'][i]}));
   const C = R.carteira;
   if (ls.length !== 3 || !C || !C.serie || C.serie.length < 2) return null;
-  ls.forEach(l => { l.banco = swapPorId(l.id).banco_em; });
-  return [...ls, {id: 'carteira', banco: C.banco_em, rot: 'Carteira', N: ls.reduce((a, l) => a + l.N, 0), serie: C.serie, cor: 'var(--fg)'}];
+  return [...ls, {id: 'carteira', rot: 'Carteira', N: ls.reduce((a, l) => a + l.N, 0), serie: C.serie, cor: 'var(--fg)'}];
 }
 const evoEm = (l, d) => { let r = null; for (const p of l.serie) { if (p[0] <= d) r = p; else break; } return r || l.serie[0]; };   // último pregão até a data
 function marcosEvo(D){
@@ -1180,14 +1187,14 @@ function renderEvolucao(){
     <div class="leg2">${X.map(x => `<span><i style="background:${x.cor}"></i>${esc(x.rot)} ${fPc(x.g / x.N * 100)}</span>`).join('')}</div></div>`;
   const c = R.conferencia && R.conferencia.cliente;
   if (c) {
-    const fimZ = T.banco || c.saida;
+    const fimZ = c.saida;
     const Z = D.map(l => { const g = evoEm(l, fimZ)[1] - evoEm(l, c.entrada)[1]; return {...l, g}; });
     h += `<div class="card"><div class="bloco-t">Você × a cliente do assessor (desde ${fD(c.entrada)})</div><div class="tw"><table class="resp"><thead><tr><th>Quem</th><th>Variação</th><th>Em R$</th></tr></thead><tbody>
       <tr><td><b>Cliente, com swap novo (segundo ele)</b></td><td class="pos">+${c.pct_informado}%</td><td class="pos">${fRs(c.recebido)}</td></tr>
       ${Z.map(z => `<tr${z.id === 'carteira' ? ' class="hoje"' : ''}><td><b>${z.id === 'carteira' ? 'Sua carteira, sem swap novo' : 'Seu ' + esc(z.rot)}</b></td><td class="${cor(z.g)}">${fPc(z.g / z.N * 100)}</td><td class="${cor(z.g)}">${fRs(z.g)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="peq" style="margin:8px 0 0">${T.banco ? `Os seus números vão até a cotação do banco de ${fD(T.banco)}. ` : ''}Não é o mesmo tipo de ganho. O dela é lucro recebido, já descontado o custo de entrada. O seu é perda que diminuiu, estimada e ainda em aberto. Os percentuais usam o valor contratado; o dela não pôde ser conferido.</p></div>`;
+      <p class="peq" style="margin:8px 0 0">Não é o mesmo tipo de ganho. O dela é lucro recebido, já descontado o custo de entrada. O seu é perda que diminuiu, estimada e ainda em aberto. Os percentuais usam o valor contratado; o dela não pôde ser conferido.</p></div>`;
   }
-  const B = D.slice(0, 3).map(l => { const s = swapPorId(l.id), b = s.banco || {}; return s.banco_em && num(b.mercado) && s.saida ? {rot: l.rot, N: l.N, a: b.mercado, v: s.saida.cotacao, d0: b.data, d1: s.saida.data} : null; });
+  const B = D.slice(0, 3).map(l => { const s = swapPorId(l.id), b = s.banco || {}; return num(b.mercado) && s.saida ? {rot: l.rot, N: l.N, a: b.mercado, v: s.saida.cotacao, d0: b.data, d1: s.saida.data} : null; });
   if (B.every(Boolean) && B[0].d1 > B[0].d0) {
     B.push({rot: 'Carteira', N: T.N, a: B.reduce((x, y) => x + y.a, 0), v: B.reduce((x, y) => x + y.v, 0)});
     h += `<div class="card"><div class="bloco-t">Só com números do banco (${fD(B[0].d0)} a ${fD(B[0].d1)})</div><div class="tw"><table class="resp"><thead><tr><th>Swap</th><th>Marcação em ${fD(B[0].d0)}</th><th>Saída em ${fD(B[0].d1)}</th><th>Variação</th><th>Variação em R$</th></tr></thead><tbody>
@@ -1195,12 +1202,12 @@ function renderEvolucao(){
       <p class="peq" style="margin:8px 0 0">O primeiro número é marcação a mercado e o segundo é preço de saída. Se houver custo de saída embutido, a melhora real do mercado foi maior.</p></div>`;
   }
   const L = X.find(x => x.id === EVO.alvo) || T, S = L.serie, i0 = S.findIndex(p => p[0] >= ref), linhas = [];
-  for (let i = S.length - 1; i >= i0; i--) linhas.push([S[i][0], S[i][1] / L.N * 100, i > i0 && S[i][0] !== L.banco ? (S[i][1] - S[i - 1][1]) / L.N * 100 : null, (S[i][1] - L.a) / L.N * 100]);
+  for (let i = S.length - 1; i >= i0; i--) linhas.push([S[i][0], S[i][1] / L.N * 100, i > i0 ? (S[i][1] - S[i - 1][1]) / L.N * 100 : null, (S[i][1] - L.a) / L.N * 100]);
   h += `<div class="card" id="evoDia"><div class="bloco-t">Dia a dia</div><label for="evoAlvo">Mostrar</label><select id="evoAlvo">${X.slice().reverse().map(x => `<option value="${x.id}"${x.id === L.id ? ' selected' : ''}>${esc(x.rot)}</option>`).join('')}</select>
     <table class="evo" style="margin-top:8px"><thead><tr><th>Dia</th><th>Se encerrasse</th><th>No dia</th><th>Desde ${dm(ref)}</th></tr></thead><tbody>
     ${(EVO.todos ? linhas : linhas.slice(0, 20)).map(r => `<tr><td>${linhas.length > 200 ? fD(r[0]) : dm(r[0])}</td><td class="${cor(r[1] * 100)}">${fPc(r[1])}</td><td class="${cor(r[2] * 100)}">${r[2] == null ? '—' : fPc(r[2])}</td><td class="${cor(r[3] * 100)}"><b>${fPc(r[3])}</b></td></tr>`).join('')}</tbody></table>
     ${linhas.length > 20 ? `<div class="acoes"><button type="button" class="btn" id="evoTodos">${EVO.todos ? 'Mostrar só os 20 últimos' : 'Mostrar os ' + linhas.length + ' pregões'}</button></div>` : ''}</div>
-    ${T.banco ? `<p class="peq">Em ${fD(T.banco)} a conta passa a usar a cotação do banco, pior que a estimativa. Parte da queda nesse dia é essa troca, não o mercado; por isso “No dia” fica em branco.</p>` : ''}
+    <p class="peq">A série passa pelos preços que o banco informou. Entre 24/11 e 22/12/2026 o preço dele piorou em relação ao mercado; como não se sabe em que dia, essa piora foi distribuída entre as duas datas e reduz um pouco a coluna “No dia”.</p>
     <p class="nota">Conta: valor estimado de saída ÷ valor contratado de cada swap. São estimativas pela curva do dia; o valor que vale é o preço firme do banco. O histórico desta tela vai até ${fD(dias[0])}.</p>`;
   sec.innerHTML = h; rotularTabelas(sec);
   sec.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => { EVO.ref = b.dataset.ref; EVO.todos = false; renderEvolucao(); });
